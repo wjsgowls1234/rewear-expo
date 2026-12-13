@@ -10818,7 +10818,7 @@ function scanPantsItem(sp, body) {                 // sp: 스캔 서버가 넣�
   let it; try { it = window.RW_TPL.build(tpl, body, o); } catch (e) { console.warn('scanPants', e); return null; } if (!it) return null;
   if (Array.isArray(sp.defects)) it.defects = sp.defects;   // SAM 3가 찾은 흠집
   return Object.assign(it, { id: 'scan_pants', title: sp.name || '스캔한 바지', sub: `영상 스캔 · 바지 원형에 치수 맞춤${sp.date ? ' · ' + sp.date : ''}`, color: sp.color || it.color, pat: 'solid',
-    ...(sp.mat ? { mat: sp.mat } : {}), ...(sp.fabric ? { fabric: sp.fabric } : {}), ...(sp.thumb ? { thumb: sp.thumb } : {}), ...(sp.fabricInfo ? { fabricInfo: sp.fabricInfo } : {}),
+    ...(sp.mat ? { mat: sp.mat } : {}), ...(sp.fabric ? { fabric: sp.fabric } : {}), ...(sp.thumb ? { thumb: sp.thumb } : {}), ...(sp.cutout ? { cutout: sp.cutout } : {}), ...(sp.fabricInfo ? { fabricInfo: sp.fabricInfo } : {}),
     scan: true, tplType: tpl, tplOpts: o, scanMeasure: { hip: sp.hip, length: sp.length } });
 }
 // ---- 스캔 v8 (Colab rs_build.py): 스캔이 잰 옷 치수(scanGarments) → 이 편집기의 템플릿으로 제도한 옷장 아이템 ----
@@ -10832,7 +10832,7 @@ function scanGarmentItem(g, body) {
   const extra = { title: g.name || '스캔한 옷', sub: `영상 스캔${g.date ? ' · ' + g.date : ''}`, ...(g.color ? { color: g.color } : {}), pat: 'solid', ...(g.thumb ? { thumb: g.thumb } : {}),
     ...(g.cutout ? { cutout: g.cutout } : {}), ...(Array.isArray(g.defects) ? { defects: g.defects } : {}), scan: true, scanId: g.scan, scanMeasure: m };
   if (g.kind === 'pants') {
-    const it = scanPantsItem({ name: g.name, hip: m.hip, length: m.length, color: g.color, thumb: g.thumb, defects: g.defects, date: g.date }, body);
+    const it = scanPantsItem({ name: g.name, hip: m.hip, length: m.length, color: g.color, thumb: g.thumb, cutout: g.cutout, defects: g.defects, date: g.date }, body);
     return it ? Object.assign(it, extra, { id: g.id, sub: `영상 스캔 · 바지 원형에 치수 맞춤${g.date ? ' · ' + g.date : ''}` }) : null;
   }
   if (g.kind === 'skirt') {
