@@ -1,0 +1,103 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>REWEAR · 스캔 촬영</title>
+<!-- 12-14: 전시 QR 전용 촬영 페이지. 편집기 전체(33MB)를 휴대폰에 받지 않고, 카메라 → 10초 한 바퀴 촬영 → 스캔 서버로 보내기만 해요.
+     진행 상황과 결과는 QR을 띄운 PC 편집기에 그대로 나와요 (PC는 /api/status 로 새 스캔을 알아채요).
+     주소: capture.html?s=<서버>&k=<열쇠>&q=<스캔 옵션> — s가 없으면 편집기와 같은 server.json 에서 읽어요. -->
+<style>
+:root{--navy:#1f2f52;--paper:#f6f1e7;--ink:#1d2433}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d1220;color:#fff;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.cam{position:relative;flex:1;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:cover}video.mirror{transform:scaleX(-1)}
+.guide{position:absolute;inset:6% 18%;border:2px dashed rgba(255,255,255,.55);border-radius:18px;pointer-events:none}
+.hud{position:absolute;left:0;right:0;top:max(14px,env(safe-area-inset-top));text-align:center;font-size:17px;font-weight:700;text-shadow:0 1px 4px #000;padding:0 16px}
+.hud i{display:block;height:4px;margin:10px auto 0;width:60%;background:rgba(255,255,255,.25);border-radius:2px;overflow:hidden}
+.hud i b{display:block;height:100%;background:#f2c14e;width:0}
+.count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;text-shadow:0 2px 12px #000}
+.bar{display:flex;gap:10px;padding:14px 16px max(16px,env(safe-area-inset-bottom));background:#0d1220}
+button{flex:1;font:inherit;font-size:17px;font-weight:700;border:0;border-radius:14px;padding:16px 10px;background:var(--paper);color:var(--navy)}
+button.ghost{flex:0 0 auto;background:#2a3550;color:#fff}button:disabled{opacity:.5}
+.card{margin:auto;max-width:420px;width:100%;padding:28px 22px;text-align:center}
+.card h1{font-size:22px;margin:0 0 10px}.card p{color:#c9d1e3;line-height:1.55;margin:0 0 16px}
+.prog{height:8px;background:#2a3550;border-radius:4px;overflow:hidden;margin:18px 0 8px}.prog b{display:block;height:100%;width:0;background:#f2c14e;transition:width .3s}
+ol{list-style:none;padding:0;margin:16px 0 0;text-align:left}ol li{padding:7px 0;color:#8f9ab3}ol li.on{color:#fff;font-weight:700}ol li.past{color:#c9d1e3}ol li.past::before{content:"✓ "}
+</style></head><body><div id="app"></div>
+<script>
+const $ = (s) => document.querySelector(s), app = $('#app'), P = new URLSearchParams(location.search), REC_SEC = 10;
+let srv = null, stream = null, facing = 'environment', timer = null;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const card = (h, p, extra = '') => { app.innerHTML = `<div class="card"><h1>${h}</h1><p>${p}</p>${extra}</div>`; };
+
+async function findServer() {                       // ① QR에 PC가 쓰던 서버 주소가 있으면 그대로 ② 편집기와 같은 server.json (GitHub API → 같은 사이트)
+  if (/^https:\/\//.test(P.get('s') || '')) return { base: P.get('s'), key: P.get('k') || '' };
+  const urls = [], m = /^([\w-]+)\.github\.io$/i.exec(location.hostname), repo = location.pathname.split('/').filter(Boolean)[0];
+  if (m && repo && !/\.html?$/i.test(repo)) urls.push(`https://api.github.com/repos/${m[1]}/${repo}/contents/server.json`);
+  urls.push(new URL('server.json', location.href).href);
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { cache: 'no-store', headers: u.includes('api.github.com') ? { Accept: 'application/vnd.github.raw+json' } : {} });
+      if (!r.ok) continue; const j = await r.json(); if (!j || !/^https:\/\//.test(j.server || '')) continue;
+      const s = new URL(j.server); return { base: s.origin, key: s.searchParams.get('k') || P.get('k') || '' };
+    } catch { /* try next */ }
+  }
+  return null;
+}
+const api = (path, q = {}) => `${srv.base}${path}?${new URLSearchParams({ k: srv.key, ...q })}`;
+
+function camView() {
+  app.innerHTML = `<div class="cam"><video id="live" playsinline muted autoplay></video><div class="guide"></div>
+    <div class="hud" id="hud">사람 전체가 점선 안에 들어오게 맞춰 주세요</div><div class="count" id="cnt" hidden></div></div>
+    <div class="bar"><button id="rec">촬영 시작 (3초 뒤, ${REC_SEC}초)</button><button class="ghost" id="flip">전환</button></div>`;
+  $('#rec').onclick = record; $('#flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
+  startCam();
+}
+async function startCam() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+    const v = $('#live'); v.srcObject = stream; v.classList.toggle('mirror', facing === 'user');
+  } catch (e) {
+    card('카메라를 열 수 없어요', e && e.name === 'NotAllowedError' ? '카메라 권한을 허용한 뒤 다시 열어 주세요. 주소창 옆 설정에서 바꿀 수 있어요.' : '이 브라우저에서는 카메라를 쓸 수 없어요. Safari나 Chrome으로 열어 주세요.', '<button onclick="location.reload()">다시 시도</button>');
+  }
+}
+function record() {
+  if (!stream) return; const btn = $('#rec'), cnt = $('#cnt'), hud = $('#hud'); btn.disabled = true; $('#flip').disabled = true; let n = 3; cnt.hidden = false; cnt.textContent = n;
+  timer = setInterval(() => {
+    if (--n > 0) { cnt.textContent = n; return; } clearInterval(timer); cnt.hidden = true;
+    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+    const rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}), parts = [];
+    rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+    rec.onstop = () => { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); stream = null; upload(new Blob(parts, { type: rec.mimeType || 'video/webm' })); };
+    rec.start(500); const t0 = performance.now(); btn.textContent = '촬영 중 · 눌러서 멈추기'; btn.disabled = false; btn.onclick = () => rec.state === 'recording' && rec.stop();
+    timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `${Math.max(0, REC_SEC - t).toFixed(0)}초 · 천천히 한 바퀴 도세요<i><b style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></b></i>`; if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
+  }, 1000);
+}
+function upload(blob) {
+  card('영상을 보내는 중', `${(blob.size / 2 ** 20).toFixed(1)}MB · 잠시만 기다려 주세요`, '<div class="prog"><b id="up"></b></div><p id="upTxt">0%</p>');
+  const q = Object.fromEntries(new URLSearchParams(P.get('q') || 'mode=both'));
+  const x = new XMLHttpRequest(); x.open('POST', api('/api/scan', q)); x.setRequestHeader('Content-Type', blob.type || 'video/webm');
+  x.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); $('#up').style.width = p + '%'; $('#upTxt').textContent = p + '%'; };
+  x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch { /* not json */ }
+    if (x.status !== 200 || !r.id) { card('영상을 보내지 못했어요', esc(r.error || '스캔 서버가 바쁘거나 꺼져 있어요. 안내 직원에게 알려 주세요.'), '<button onclick="location.reload()">다시 찍기</button>'); return; }
+    follow(r.id); };
+  x.onerror = () => card('스캔 서버에 연결할 수 없어요', '와이파이나 데이터 연결을 확인하고 다시 찍어 주세요.', '<button onclick="location.reload()">다시 찍기</button>');
+  x.send(blob);
+}
+async function follow(id) {                         // 휴대폰에도 짧게 진행 상황을 보여 줘요. 결과(아바타 · 옷)는 PC 화면에서 열려요
+  let j = {}; try { const r = await fetch(api('/api/job/' + id), { cache: 'no-store' }); j = await r.json(); } catch { /* keep trying */ }
+  const st = j.stages || [], k = j.stage || 0;
+  const li = st.map((s, i) => `<li class="${j.state === 'done' || i < k ? 'past' : i === k ? 'on' : ''}">${esc(s)}</li>`).join('');
+  if (j.state === 'done') { card('스캔이 끝났어요', 'PC 화면에서 내 아바타와 옷을 확인해 주세요. 이 창은 닫아도 돼요.', `<ol>${li}</ol>`); return; }
+  if (j.state === 'failed') { card('스캔이 멈췄어요', esc(j.error || '다시 찍어 주세요.'), '<button onclick="location.reload()">다시 찍기</button>'); return; }
+  card('스캔하는 중', '보통 몇 분 걸려요. 결과는 PC 화면에 나와요. 이 창은 닫아도 스캔은 계속돼요.', `<ol>${li}</ol>`);
+  setTimeout(() => follow(id), 3000);
+}
+(async () => {
+  card('준비하는 중', '스캔 서버를 찾고 있어요');
+  srv = await findServer();
+  if (!srv) { card('지금은 스캔할 수 없어요', '스캔 서버가 꺼져 있어요. 안내 직원에게 알려 주세요.', '<button onclick="location.reload()">다시 시도</button>'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { card('카메라를 쓸 수 없어요', '휴대폰 기본 카메라 앱 말고 Safari나 Chrome으로 이 주소를 열어 주세요.'); return; }
+  camView();
+})();
+</script></body></html>
