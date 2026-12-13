@@ -18602,10 +18602,10 @@ function renderScan() {
     B.innerHTML = `<div class="sc-review"><video id="scClip" src="${SC.url}" controls playsinline></video>
       <div class="sc-meta"><p>길이 <b id="scDur">–</b> · 크기 <b>${(SC.blob.size / 2 ** 20).toFixed(1)}MB</b></p><p class="note">머리부터 발까지 보이는지, 한 바퀴를 다 돌았는지 확인하세요. 영상 전체(회전판 한 바퀴)에서 장면을 고르게 뽑아 써요.</p>
       <p class="note">키 ${escapeHTML(o.height)}cm · ${[o.top && (TOP_KINDS.find((k) => k[0] === o.top) || [0, o.top])[1], o.bottom && '스커트'].filter(Boolean).join(' + ')}${o.tight ? ' · 몸에 붙는 상의' : ''}</p></div></div>
-      <div class="g-actions"><button class="big" id="scNext">다음: 스캔 →</button>${SC.mode === 'body' || (scanServer() && !CFG.artifact) ? '' : '<button class="big ghost" id="scToFlat2">옷은 펼쳐서 사진으로 (2D)</button>'}<button class="big ghost" id="scRetake">다시 찍기</button></div>`;
+      <div class="g-actions"><button class="big" id="scNext">다음: 스캔 →</button>${SC.mode === 'body' || (scanServer() && !CFG.artifact) ? '' : '<button class="big ghost" id="scToFlat2">옷은 펼쳐서 사진으로 (2D)</button>'}<button class="big ghost" id="scRetake">다시 찍기</button><button class="big ghost" id="scSaveVid" type="button">영상 저장</button></div>`;
     const v = $('#scClip'); v.onloadedmetadata = () => { if (isFinite(v.duration)) { $('#scDur').textContent = v.duration.toFixed(1) + '초'; SC.dur = v.duration; } };
     T('scNext', () => { if (scanServer() && !CFG.artifact) upload(); else { SC.step = 'ready'; renderScan(); } });
-    T('scRetake', () => { SC.step = 'info'; renderScan(); }); T('scLocal', localBodyScan); T('scToFlat2', () => { closeScan(); openWardrobe(); fsOpen(); });
+    T('scRetake', () => { SC.step = 'info'; renderScan(); }); T('scSaveVid', () => { /* 12-14: 테스트 영상을 이 컴퓨터 다운로드 폴더에 (서버는 장면만 남기고 영상은 지워요) */ const d = new Date(), p = (x) => String(x).padStart(2, '0'), a = document.createElement('a'); a.href = SC.url; a.download = `rewear_scan_${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${/mp4/.test(SC.blob.type) ? 'mp4' : 'webm'}`; document.body.appendChild(a); a.click(); a.remove(); toast('영상을 다운로드 폴더에 저장했어요'); }); T('scLocal', localBodyScan); T('scToFlat2', () => { closeScan(); openWardrobe(); fsOpen(); });
     return;
   }
   if (SC.step === 'ready') {
