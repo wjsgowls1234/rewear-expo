@@ -19164,7 +19164,9 @@ function wlAvThumbNow() {                           // 지금 아바타 사진�
 const wlCut = (id) => { const it = D.items[id]; return it && !it.scan && !/^scan_/.test(id) ? it.cutout || null : null; };
 const WL_SHOTS = {};
 function wlShots() {                                // one garment per frame so the slide stays smooth; the cards swap to the 3D cut-outs as they arrive
-  const todo = [...document.querySelectorAll('#wlWard .wl-wc[data-id]')].map((b) => b.dataset.id).filter((id, i, a) => a.indexOf(id) === i && !wlCut(id) && !WL_SHOTS[id] && !(wlShots.tried || {})[id]);
+  const ids = [...document.querySelectorAll('#wlWard .wl-wc[data-id]')].map((b) => b.dataset.id).filter((id, i, a) => a.indexOf(id) === i && !wlCut(id) && !WL_SHOTS[id] && !(wlShots.tried || {})[id]);
+  const todo = ids.filter((id) => ENG[id]);   // 스캔 옷은 옷장이 열린 뒤에 3D가 만들어져요 → 그때 다시 찍어요
+  clearTimeout(wlShots.wait); if (todo.length < ids.length) wlShots.wait = setTimeout(wlShots, 800);
   if (!todo.length || wlShots.busy) return; wlShots.busy = true;
   const next = () => {
     const id = todo.shift(); if (!id || !$('#wlWard')) { wlShots.busy = false; try { welcomeView(); wlWardShow(); } catch { /* not ready */ } return; }
