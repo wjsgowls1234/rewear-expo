@@ -61,16 +61,17 @@ async function startCam() {
     card('카메라를 열 수 없어요', e && e.name === 'NotAllowedError' ? '카메라 권한을 허용한 뒤 다시 열어 주세요. 주소창 옆 설정에서 바꿀 수 있어요.' : '이 브라우저에서는 카메라를 쓸 수 없어요. Safari나 Chrome으로 열어 주세요.', '<button onclick="location.reload()">다시 시도</button>');
   }
 }
+/* 12-14: 촬영 소리 (카운트다운 · 시작 · 끝나기 5초 전 · 끝) — 버튼을 누를 때 소리를 켜요 */ const BEEP = (() => { let ac = null; const tone = (f, d, v = 0.25) => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02); } catch { /* 소리를 못 내는 기기 */ } }; return { tick: () => tone(880, 0.12), go: () => tone(1320, 0.45, 0.35), warn: () => tone(660, 0.08, 0.18), end: () => { tone(1320, 0.18, 0.3); setTimeout(() => tone(990, 0.35, 0.3), 220); } }; })();
 function record() {
-  if (!stream) return; const btn = $('#rec'), cnt = $('#cnt'), hud = $('#hud'); btn.disabled = true; $('#flip').disabled = true; let n = CD_SEC; cnt.hidden = false; cnt.textContent = n;
+  if (!stream) return; const btn = $('#rec'), cnt = $('#cnt'), hud = $('#hud'); btn.disabled = true; $('#flip').disabled = true; let n = CD_SEC; cnt.hidden = false; cnt.textContent = n; BEEP.tick();
   timer = setInterval(() => {
-    if (--n > 0) { cnt.textContent = n; return; } clearInterval(timer); cnt.hidden = true;
+    if (--n > 0) { cnt.textContent = n; BEEP.tick(); return; } clearInterval(timer); cnt.hidden = true;
     const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
     const rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}), parts = [];
     rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
-    rec.onstop = () => { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); stream = null; upload(new Blob(parts, { type: rec.mimeType || 'video/webm' })); };
-    rec.start(500); const t0 = performance.now(); btn.textContent = '촬영 중 · 눌러서 멈추기'; btn.disabled = false; btn.onclick = () => rec.state === 'recording' && rec.stop();
-    timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `${Math.max(0, REC_SEC - t).toFixed(0)}초 · 회전판 위에서 그대로 서 있어요<i><b style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></b></i>`; if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
+    rec.onstop = () => { BEEP.end(); clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); stream = null; upload(new Blob(parts, { type: rec.mimeType || 'video/webm' })); };
+    rec.start(500); BEEP.go(); const t0 = performance.now(); let left = REC_SEC; btn.textContent = '촬영 중 · 눌러서 멈추기'; btn.disabled = false; btn.onclick = () => rec.state === 'recording' && rec.stop();
+    timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `${Math.max(0, REC_SEC - t).toFixed(0)}초 · 회전판 위에서 그대로 서 있어요<i><b style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></b></i>`; const L = Math.ceil(REC_SEC - t); if (L < left) { left = L; if (L > 0 && L <= 5 && rec.state === 'recording') BEEP.warn(); } if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
   }, 1000);
 }
 function upload(blob) {
