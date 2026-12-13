@@ -18378,12 +18378,12 @@ function bsScaledBody(k) {                         // the body in use, k times b
   const len = (b) => { if (!b) return b; const o = { ...b }; for (const [x, v] of Object.entries(b)) if (typeof v === 'number') o[x] = v * k; if (b.mesh) o.mesh = Object.fromEntries(Object.entries(b.mesh).map(([x, v]) => [x, typeof v === 'number' && !/slope/i.test(x) ? v * k : v])); return o; };
   d.body = len(d.body); d.body0 = len(d.body0); return d;
 }
-function bsFrames(url, n) {                        // n pictures spread over the (first 12 s of the) turn
+function bsFrames(url, n) {                        // n pictures spread over the whole turn (up to REC_SEC + 2 s)
   return new Promise((done, fail) => {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
     v.onerror = () => fail(new Error('영상을 열지 못했어요. 다른 형식(MP4·WebM)으로 골라 주세요.'));
     v.onloadeddata = async () => {
-      const dur = Math.min(isFinite(v.duration) && v.duration > 0 ? v.duration : 10, 12), s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+      const dur = Math.min(isFinite(v.duration) && v.duration > 0 ? v.duration : 10, REC_SEC + 2), s = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
       c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s); const g = c.getContext('2d'), out = [];
       for (let i = 0; i < n; i++) { v.currentTime = ((i + 0.5) / n) * dur; await new Promise((ok) => { v.onseeked = ok; }); g.drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.9)); }
       done({ frames: out, w: c.width, h: c.height });
@@ -18600,7 +18600,7 @@ function renderScan() {
   }
   if (SC.step === 'review') {
     B.innerHTML = `<div class="sc-review"><video id="scClip" src="${SC.url}" controls playsinline></video>
-      <div class="sc-meta"><p>길이 <b id="scDur">–</b> · 크기 <b>${(SC.blob.size / 2 ** 20).toFixed(1)}MB</b></p><p class="note">머리부터 발까지 보이는지, 한 바퀴를 다 돌았는지 확인하세요. 12초가 넘으면 앞부분 12초만 써요.</p>
+      <div class="sc-meta"><p>길이 <b id="scDur">–</b> · 크기 <b>${(SC.blob.size / 2 ** 20).toFixed(1)}MB</b></p><p class="note">머리부터 발까지 보이는지, 한 바퀴를 다 돌았는지 확인하세요. 영상 전체(회전판 한 바퀴)에서 장면을 고르게 뽑아 써요.</p>
       <p class="note">키 ${escapeHTML(o.height)}cm · ${[o.top && (TOP_KINDS.find((k) => k[0] === o.top) || [0, o.top])[1], o.bottom && '스커트'].filter(Boolean).join(' + ')}${o.tight ? ' · 몸에 붙는 상의' : ''}</p></div></div>
       <div class="g-actions"><button class="big" id="scNext">다음: 스캔 →</button>${SC.mode === 'body' || (scanServer() && !CFG.artifact) ? '' : '<button class="big ghost" id="scToFlat2">옷은 펼쳐서 사진으로 (2D)</button>'}<button class="big ghost" id="scRetake">다시 찍기</button></div>`;
     const v = $('#scClip'); v.onloadedmetadata = () => { if (isFinite(v.duration)) { $('#scDur').textContent = v.duration.toFixed(1) + '초'; SC.dur = v.duration; } };
