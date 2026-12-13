@@ -12557,7 +12557,7 @@ function drawPattern() {
   $m('#patTitle').textContent = '고친 패턴: 상의 (원래 옷 위에 표시)';
   const PT = PATS[curG];
   if (!G || !P0) return;
-  if (!PT) { $m('#patSvg').innerHTML = `<p class="note" style="margin:0">${curG === 'up' ? '패턴은 \'옷 보정\'·\'스마트 메시\' 상의만 펼쳐 두었어요.' : '패턴을 불러오는 중이에요.'}</p>`; $m('#patRows').innerHTML = ''; return; }
+  if (!PT) { $m('#patSvg').innerHTML = `<p class="note" style="margin:0">${curG === 'up' ? '패턴은 \'옷 보정\'·\'스마트 메시\' 상의만 펼쳐 두었어요.' : (window.__rwPatMsg && window.__rwPatMsg.top) || '리폼한 옷의 패턴을 분석하는 중이에요 (30초 안팎)…'}</p>`; $m('#patRows').innerHTML = ''; return; }
   const A = G.geometry.attributes.aRef.array, nV = P0.length / 3, fl = TOPFL, sl = S.sless && ARM, d = S.d / 100, ds = sl ? 0 : S.s / 100, nk = AU.uNK.value > 0.5;
   const cut = new Float32Array(nV).fill(-1);
   for (let v = 0; v < nV; v++) {
@@ -12594,7 +12594,7 @@ function drawPattern() {
 function drawPantsPattern() {
   $m('#patTitle').textContent = '고친 패턴: 바지 (원래 옷 위에 표시)';
   const PT = PATS['pants_' + curP];
-  if (!PT || !PP || !PANTS) { $m('#patSvg').innerHTML = `<p class="note" style="margin:0">패턴을 불러오는 중이에요.</p>`; $m('#patRows').innerHTML = ''; return; }
+  if (!PT || !PP || !PANTS) { $m('#patSvg').innerHTML = `<p class="note" style="margin:0">${(window.__rwPatMsg && window.__rwPatMsg.pants) || '리폼한 옷의 패턴을 분석하는 중이에요 (30초 안팎)…'}</p>`; $m('#patRows').innerHTML = ''; return; }
   const { P0, LEG, L } = PP, A = PANTS.geometry.attributes.aRef.array, nV = P0.length / 3, bk = BU.uBK.value > 0.5, ds = S.pd / 100;
   const wu = +$m('#wu').value / 100, wb = +$m('#wb').value / 100, band = 0.045, yb0 = PP.top - band, ys = PANTS_CROTCH + 0.05;
   const cut = new Float32Array(nV).fill(-1); let lower = 0, raise = 0;
@@ -13288,6 +13288,7 @@ return {
   get top() { return G ? { y0, ytop, cx, cz, side, SL } : null; },
   get K() { return { PICK, LAB, ARM, AU, BU, NECK, PP, SL, y0, cx, cz, PANTS_CROTCH, setRing, pRing, armXb }; },   /* 12-11: 편집기에서 직접 끌어 고치기용 */
   lines: () => [neckLine, briefLine, ...ringsOld, ...ringsNew, ...pRingsOld, ...pRingsNew],
+  loadPat: (k, j) => loadPat(k, j), hasPat: (k) => !!PATS[k],   /* 12-14: 리폼 후 패턴 분석 결과를 나중에 넣어요 */
 };
 }
 
@@ -13330,6 +13331,7 @@ function meshCore() {
     const buf = (id) => (D.mesh && D.mesh.idb ? rwmIdbGet(D.mesh.idb + ':' + id).then((b) => { if (!b) throw new Error(id + ' 이 브라우저에 없음'); return b; })
       : document.getElementById(id) ? Promise.resolve(b64buf(id)) : fetch('rwm/' + id + '.bin').then((r) => { if (!r.ok) throw new Error(id + ' ' + r.status); return r.arrayBuffer(); }));
     const jsn = (id) => buf(id).then((b) => JSON.parse(new TextDecoder().decode(b)));
+    MC.buf = buf; MC.bodyP = P;   // 12-14: 리폼 후 패턴 분석 때 3D 옷(GLB)과 몸(가랑이 높이)을 다시 써요
     const opt = (it, k, f) => (it && it.mesh && it.mesh[k] ? f(it.mesh[k]) : Promise.resolve(null));
     Promise.all([opt(top, 'glb', buf), opt(pants, 'glb', buf), opt(top, 'pat', jsn), opt(pants, 'pat', jsn)]).then(([t, pa, pt, pp]) => core.init({ top: t, pants: pa, patTop: pt, patPants: pp, body: { P, N, map }, loader: new GLTFLoader() })).then(() => {
       // 옷과 초크선을 옷마다 따로 보이고 숨기도록 그룹으로 나눠요
@@ -13462,8 +13464,34 @@ class MeshEngine {
     if (this.kind === 'top') return cell('총장', m.length.toFixed(1), fmtDelta(-(this.s.mx.d))) + (m.chest ? cell('가슴', m.chest.toFixed(1), `몸 ${sgn(m.chest - m.chestBody)}`) : '') + cell('밑단', m.hemG ? m.hemG.toFixed(1) : '–', '') + cell('소매', this.s.mx.sless ? '없음' : (num(E.sl0 && E.sl0.textContent).pop() || this.it.sleeve).toFixed(1), this.s.mx.sless ? '민소매' : '옆선부터');
     return cell('바지 길이', m.length.toFixed(1), fmtDelta(-this.s.mx.pd)) + cell('밑단 둘레 (한쪽)', m.hemG ? m.hemG.toFixed(1) : '–', '');
   }
+  /* 12-14: 리폼 후 패턴 분석 — 스캔 때는 패턴을 안 만들어요. 고친 패턴·설계서를 처음 볼 때 스캔 서버(/api/pattern)에 3D 옷을 보내 펼쳐 받아요 */
+  ensurePat() {
+    const MC = MESHCORE, key = this.kind === 'top' ? 'cloth' : 'pants_old', ref = this.it && this.it.mesh && this.it.mesh.glb;
+    if (!this.ready || !MC || !MC.core.hasPat || MC.core.hasPat(key) || !ref || !MC.buf || this._patReq || (this._patFail && Date.now() - this._patFail < 30000)) return;
+    const msg = (t) => { window.__rwPatMsg = { ...(window.__rwPatMsg || {}), [this.kind]: t }; };
+    const s = scanServer(); if (!s) { msg('패턴 분석에는 스캔 서버 연결이 필요해요 (운영자 설정에서 서버 주소를 넣어 주세요).'); return; }
+    msg('리폼한 옷의 패턴을 분석하는 중이에요 (30초 안팎)…');
+    this._patReq = (async () => {
+      const q = { k: s.key, kind: this.kind };
+      if (this.kind === 'pants') {   // 가랑이 높이: 서버 스캔 단계와 같은 방법 (아바타 엉덩이 높이의 가운데 세로줄에서 가장 낮은 몸 점)
+        const P = MC.bodyP, n = P.length / 3; let lo = Infinity, hi = -Infinity; for (let v = 0; v < n; v++) { lo = Math.min(lo, P[3 * v + 1]); hi = Math.max(hi, P[3 * v + 1]); }
+        const Hm = hi - lo, hip = (+((typeof D !== 'undefined' && D.body && D.body.hip_h) || 0) || Hm * 48) / 100, xs = [];
+        for (let v = 0; v < n; v++) if (Math.abs(P[3 * v + 1] - hip) < 0.02) xs.push(P[3 * v]);
+        xs.sort((a, b) => a - b); const cx = xs.length ? xs[xs.length >> 1] : 0; let cr = Infinity;
+        for (let v = 0; v < n; v++) if (Math.abs(P[3 * v] - cx) < 0.012 && P[3 * v + 1] > 0.25 * Hm) cr = Math.min(cr, P[3 * v + 1]);
+        q.crotch = (isFinite(cr) ? cr : hip - 0.08).toFixed(4);
+      }
+      const glb = await MC.buf(ref);
+      const r = await fetch(`${s.base || ''}/api/pattern?${new URLSearchParams(q)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: glb });
+      const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
+      if (!r.ok || j.error || !j.pieces) throw new Error(j.error || 'HTTP ' + r.status);
+      await MC.core.loadPat(key, j); msg('');
+    })().catch((e) => { console.warn('리폼 후 패턴 분석', e); this._patFail = Date.now(); msg('패턴을 분석하지 못했어요. 잠시 뒤 다시 열면 한 번 더 시도해요. (' + String(e.message || e).slice(0, 120) + ')'); })
+      .finally(() => { this._patReq = null; try { renderPanel(); } catch { /* 패널 전 */ } });
+  }
   patternBox() {
     if (!this.ready) return '';
+    this.ensurePat();
     const P = this.core.pattern(this.kind === 'top' ? 'top' : 'pants'), rows = [...String(P.rows || '').matchAll(/<span>(.*?)<\/span><span>(.*?)<\/span>/g)].map((x) => [x[1], x[2]]);
     return `<h2 style="margin-top:18px">고친 패턴 <em>원래 옷을 펼친 조각 위에 · 빨간 선 자르기 · 파란 점선 새 박음선 · 회색 잘려 나가는 천</em></h2><div class="mx-pat" style="background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:8px">${P.svg || ''}</div>`
       + `<div class="ctl">${rows.map(([a, b]) => `<p class="hint" style="margin:4px 0"><b>${a}</b> · ${b}</p>`).join('')}<p class="hint">시접은 아직 넣지 않았어요. 실제로 자를 때는 2~3cm를 더 남겨요.</p></div>`;
@@ -13516,7 +13544,7 @@ class MeshEngine {
       RS('mxPt', 'pt', '허벅지 둘레 줄이기'); RS('mxPh', 'ph', '밑단 둘레 줄이기'); TG('mxPel', 'pel', '밑단 고무줄');
     }
   }
-  pattern() { return this.ready ? this.core.pattern(this.kind === 'top' ? 'top' : 'pants').svg || '' : ''; }
+  pattern() { if (this.ready) this.ensurePat(); return this.ready ? this.core.pattern(this.kind === 'top' ? 'top' : 'pants').svg || '' : ''; }
   guide() {
     const s = this.s, m = s.mx, st = [], pat = [], meas = this.measures(), cutWord = '밑단 시접 2cm를 남기고';
     if (this.kind === 'top') {
