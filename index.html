@@ -2921,7 +2921,7 @@ document.addEventListener('scroll', (e) => { const c = e.target; if (c && c.clas
    person each (editor/add_testers.py writes them); the one picked in the wardrobe replaces EDITOR_DATA before the editor starts.
    Off when the scan server serves the page: there the visitor's own scan is the data. */
 (function () {
-  var els = document.querySelectorAll('script.rw-tester'); if (els.length < 2 || window.REWEAR_SCAN) return;
+  var els = document.querySelectorAll('script.rw-tester'); if (els.length < 2 || window.REWEAR_SCAN || !/[?&]test/.test(location.search)) return;   // 12-13: 관람객 화면에는 테스트 아바타 고르기를 안 보여요 (?test일 때만)
   var list = [].map.call(els, function (e) { return { id: e.dataset.id, name: e.dataset.name, base: e.dataset.base === '1' }; }), id = null;
   try { id = new URLSearchParams(location.search).get('tester') || localStorage.getItem('rewear.tester.v1'); } catch (ex) { /* storage unavailable */ }
   var k = Math.max(0, list.findIndex(function (t) { return t.id === id; })), cur = list[k];
