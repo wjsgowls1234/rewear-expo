@@ -18640,7 +18640,7 @@ async function startCamera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('이 브라우저는 카메라를 쓸 수 없어요. 찍어 둔 영상을 골라 주세요'); SC.step = 'info'; renderScan(); return; }
   try {
     if (SC.deviceId === undefined) { try { SC.deviceId = localStorage.getItem('rewear.camdev.v1') || ''; } catch { SC.deviceId = ''; } }
-    const size = { width: { ideal: 1280 }, height: { ideal: 1280 } };
+    const size = { width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 } };   // 12-14: 세로(9:16)로 받아요 · Camo 등에서 세로 프로필을 고르면 그 모드로 열려요
     try { SC.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: SC.deviceId ? { deviceId: { exact: SC.deviceId }, ...size } : { facingMode: SC.facing, ...size } }); }
     catch (ex) { if (!SC.deviceId) throw ex; SC.deviceId = ''; SC.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: SC.facing, ...size } }); }
     const v = $('#scLive'), tr = SC.stream.getVideoTracks()[0], cur = tr && tr.getSettings ? tr.getSettings().deviceId : '';
