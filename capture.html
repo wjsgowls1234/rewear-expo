@@ -24,7 +24,7 @@ button.ghost{flex:0 0 auto;background:#2a3550;color:#fff}button:disabled{opacity
 ol{list-style:none;padding:0;margin:16px 0 0;text-align:left}ol li{padding:7px 0;color:#8f9ab3}ol li.on{color:#fff;font-weight:700}ol li.past{color:#c9d1e3}ol li.past::before{content:"✓ "}
 </style></head><body><div id="app"></div>
 <script>
-const $ = (s) => document.querySelector(s), app = $('#app'), P = new URLSearchParams(location.search), REC_SEC = 10;
+const $ = (s) => document.querySelector(s), app = $('#app'), P = new URLSearchParams(location.search), REC_SEC = 30, CD_SEC = 10; /* 12-14: 10초 뒤 30초 촬영 */
 let srv = null, stream = null, facing = 'environment', timer = null;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const card = (h, p, extra = '') => { app.innerHTML = `<div class="card"><h1>${h}</h1><p>${p}</p>${extra}</div>`; };
@@ -48,7 +48,7 @@ const api = (path, q = {}) => `${srv.base}${path}?${new URLSearchParams({ k: srv
 function camView() {
   app.innerHTML = `<div class="cam"><video id="live" playsinline muted autoplay></video><div class="guide"></div>
     <div class="hud" id="hud">사람 전체가 점선 안에 들어오게 맞춰 주세요</div><div class="count" id="cnt" hidden></div></div>
-    <div class="bar"><button id="rec">촬영 시작 (3초 뒤, ${REC_SEC}초)</button><button class="ghost" id="flip">전환</button></div>`;
+    <div class="bar"><button id="rec">촬영 시작 (${CD_SEC}초 뒤, ${REC_SEC}초)</button><button class="ghost" id="flip">전환</button></div>`;
   $('#rec').onclick = record; $('#flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
   startCam();
 }
@@ -62,7 +62,7 @@ async function startCam() {
   }
 }
 function record() {
-  if (!stream) return; const btn = $('#rec'), cnt = $('#cnt'), hud = $('#hud'); btn.disabled = true; $('#flip').disabled = true; let n = 3; cnt.hidden = false; cnt.textContent = n;
+  if (!stream) return; const btn = $('#rec'), cnt = $('#cnt'), hud = $('#hud'); btn.disabled = true; $('#flip').disabled = true; let n = CD_SEC; cnt.hidden = false; cnt.textContent = n;
   timer = setInterval(() => {
     if (--n > 0) { cnt.textContent = n; return; } clearInterval(timer); cnt.hidden = true;
     const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';

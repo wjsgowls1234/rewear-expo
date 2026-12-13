@@ -18273,7 +18273,7 @@ renderSimbar = function () { _renderSimbarM(); const b = $('#simbar'); if (!b) r
 //   정보(키·옷 종류) → 촬영(카메라 안내 + 10초 한 바퀴) 또는 영상 고르기 → 확인 → 업로드 → 단계별 진행 → 새 편집기
 // A scan builds a new body, so the result is a whole new editor (the avatar and every measurement depend on it).
 // =====================================================================================================
-const SCANKEY = 'rewear.scan.v1', REC_SEC = 10;
+const SCANKEY = 'rewear.scan.v1', REC_SEC = 30, CD_SEC = 10; /* 12-14: 10초 뒤 30초 촬영 */
 const SC = { step: 'info', opts: { height: '', top: 't-shirt', bottom: '', tight: false, name: '', tiers: '' }, mode: 'garment', profile: null, blob: null, url: null, sample: null, samples: null, job: null, stream: null, facing: 'environment', timer: null };
 try { Object.assign(SC.opts, JSON.parse(localStorage.getItem(SCANKEY) || '{}').opts || {}); } catch { /* storage unavailable */ }
 const TOP_KINDS = [['t-shirt', '티셔츠'], ['shirt', '셔츠'], ['sweatshirt', '맨투맨'], ['', '상의 없음']], BOTTOM_KINDS = [['', '하의 없음'], ['skirt', '스커트']];
@@ -18580,7 +18580,7 @@ function renderScan() {
       <svg class="sc-guide" viewBox="0 0 100 178" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="22" y="8" width="56" height="162" rx="6"/><circle cx="50" cy="24" r="8"/><path d="M50 33v52M50 42 32 70M50 42l18 28M50 85 40 160M50 85l10 75"/></svg>
       <div class="sc-hud" id="scHud">사람 전체가 점선 안에 들어오게 맞추세요</div><div class="sc-count" id="scCount" hidden></div></div>
       <div class="sc-dev" id="scDevRow" hidden><label for="scDev">카메라</label><select id="scDev"></select><small>휴대폰을 웹캠으로 연결했다면(연속성 카메라·DroidCam·휴대폰과 연결 등) 여기서 고르세요</small></div>
-      <div class="g-actions"><button class="big" id="scRec">촬영 시작 (3초 뒤, ${REC_SEC}초)</button><button class="big ghost" id="scFlip">카메라 전환</button><button class="big ghost" id="scBack">뒤로</button></div>`;
+      <div class="g-actions"><button class="big" id="scRec">촬영 시작 (${CD_SEC}초 뒤, ${REC_SEC}초)</button><button class="big ghost" id="scFlip">카메라 전환</button><button class="big ghost" id="scBack">뒤로</button></div>`;
     startCamera();
     T('scFlip', () => { SC.facing = SC.facing === 'user' ? 'environment' : 'user'; SC.deviceId = ''; startCamera(); });
     $('#scDev').onchange = (ev) => { SC.deviceId = ev.target.value; try { localStorage.setItem('rewear.camdev.v1', SC.deviceId); } catch { /* storage unavailable */ } startCamera(); };
@@ -18653,7 +18653,7 @@ async function startCamera() {
   } catch (ex) { toast(ex && ex.name === 'NotAllowedError' ? '카메라 권한을 허용해 주세요. 주소창의 카메라 아이콘에서 바꿀 수 있어요' : '이 화면에서는 카메라를 쓸 수 없어요. 찍어 둔 영상을 골라 주세요'); SC.step = 'info'; renderScan(); }
 }
 function record() {
-  if (!SC.stream) return; const cnt = $('#scCount'), hud = $('#scHud'), btn = $('#scRec'); btn.disabled = true; let n = 3; cnt.hidden = false; cnt.textContent = n;
+  if (!SC.stream) return; const cnt = $('#scCount'), hud = $('#scHud'), btn = $('#scRec'); btn.disabled = true; let n = CD_SEC; cnt.hidden = false; cnt.textContent = n;
   SC.timer = setInterval(() => {
     n--; if (n > 0) { cnt.textContent = n; return; } clearInterval(SC.timer); cnt.hidden = true;
     const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
