@@ -2282,7 +2282,7 @@ body.wl-scanning #wlPlus,body.wl-scanning #wlFlow{visibility:hidden}
 #hud.fold>:not(.hud-fold){display:none!important}
 #flowNav #hud .hud-fold{display:none!important}   /* 1029: 꾸미기 아래 줄은 치수 대신 '실현 가능성'만 보여서 접을 게 없어요 */
 body[data-fs="6"] #modebar{top:auto;bottom:16px;white-space:nowrap;max-width:calc(100% - 24px);z-index:6}   /* 1029: 칠하기·떼어내기 안내가 위쪽 '수정 전·후' 이름표·보기 버튼과 겹쳤어요 → 3D 창 아래 빈 자리로 */
-.wl-hang.ask{transform:perspective(700px) rotateY(20deg);margin:0 -12px;z-index:3;filter:none}.wl-hang.on.ask{transform:none;margin:0 8px;z-index:4}.wl-hang .wl-wdel.ask{opacity:1}   /* 1029: '삭제할까요?'를 누른 옷은 접히지 않고 앞으로 돌아본 채로, 버튼도 보이게 */
+.wl-hang.ask{transform:perspective(700px) rotateY(20deg);margin:0 -16px;z-index:3;filter:none}.wl-hang.on.ask{transform:none;margin:0 10px;z-index:4}.wl-hang .wl-wdel.ask{opacity:1}   /* 1029: '삭제할까요?'를 누른 옷은 접히지 않고 앞으로 돌아본 채로, 버튼도 보이게 */
 .wl-hang.gone{pointer-events:none;animation:wl-off .5s cubic-bezier(.5,0,.75,0) forwards}.wl-hang.gone .wl-wc{animation:wl-off-tilt .5s ease-in forwards}   /* 1029: 지우면 옷걸이째 위로 들려 행거에서 빠져요 */
 @keyframes wl-off{0%{opacity:1}55%{opacity:1;width:var(--w)}100%{opacity:0;width:0;margin:0}}@keyframes wl-off-tilt{0%{transform:none}35%{transform:translateY(-14px) rotate(-4deg)}100%{transform:translateY(-70px) rotate(6deg)}}   /* 1029 */
 @media (prefers-reduced-motion:reduce){.wl-hang.gone,.wl-hang.gone .wl-wc{animation:none;opacity:0}}   /* 1029 */
@@ -2309,9 +2309,9 @@ body[data-fs="6"] #modebar{top:auto;bottom:16px;white-space:nowrap;max-width:cal
 .wl-rack{overflow-x:auto;overflow-y:hidden;margin:0 -22px;padding:0 0 6px;scrollbar-width:thin;background:linear-gradient(transparent 78%,color-mix(in srgb,var(--ink) 6%,transparent))}
 .wl-rrow{position:relative;display:flex;align-items:flex-start;width:max-content;min-width:100%;box-sizing:border-box;padding:2px 64px 8px;justify-content:center}
 .wl-rrow::before{content:"";position:absolute;left:18px;right:18px;top:5px;height:5px;border-radius:3px;background:linear-gradient(#e3e8ee,#9aa5b2 55%,#6f7a88);box-shadow:0 2px 4px rgba(20,35,70,.2)}
-.wl-hang{position:relative;flex:none;width:118px;margin:0 -40px;z-index:1;transform-origin:50% 6px;transform:perspective(700px) rotateY(64deg);filter:brightness(.9) saturate(.88);transition:transform .5s cubic-bezier(.2,.8,.2,1),margin .5s cubic-bezier(.2,.8,.2,1),filter .3s}
-.wl-hang:hover,.wl-hang:focus-within{transform:perspective(700px) rotateY(20deg);margin:0 -12px;z-index:3;filter:none}
-.wl-hang.on{transform:none;margin:0 8px;z-index:4;filter:none}
+.wl-hang{position:relative;flex:none;width:156px;margin:0 -52px;z-index:1;transform-origin:50% 6px;transform:perspective(700px) rotateY(64deg);filter:brightness(.9) saturate(.88);transition:transform .5s cubic-bezier(.2,.8,.2,1),margin .5s cubic-bezier(.2,.8,.2,1),filter .3s}
+.wl-hang:hover,.wl-hang:focus-within{transform:perspective(700px) rotateY(20deg);margin:0 -16px;z-index:3;filter:none}
+.wl-hang.on{transform:none;margin:0 10px;z-index:4;filter:none}
 .wl-hang .wl-wc{display:block;width:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transform:none;transform-origin:50% 6px}
 .wl-hang .wl-wc:hover{transform:none;box-shadow:none}
 .wl-hang .wl-wc:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
@@ -2329,7 +2329,7 @@ body[data-fs="6"] #modebar{top:auto;bottom:16px;white-space:nowrap;max-width:cal
 .wl-rcap span small{font-size:12px;color:var(--muted)}
 .wl-rarr{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 2px}
 .wl-rarr:hover,.wl-rarr:focus-visible{border-color:var(--ink)}
-.wl-ward.big .wl-hang{width:170px;margin:0 -60px}.wl-ward.big .wl-hang:hover{margin:0 -16px}.wl-ward.big .wl-hang.on{margin:0 12px}
+.wl-ward.big .wl-hang{width:220px;margin:0 -76px}.wl-ward.big .wl-hang:hover{margin:0 -20px}.wl-ward.big .wl-hang.on{margin:0 14px}
 @media (prefers-reduced-motion:reduce){.wl-hang{transition:none}.wl-hang.swing .wl-wc{animation:none}}
 
 /* ===== 리폼 단계 (옷 해체 이후 모든 화면): 시작 화면의 데님 · 금색 스티치 · 크림 카드 컨셉 ===== */
@@ -10821,21 +10821,21 @@ function scanPantsItem(sp, body) {                 // sp: 스캔 서버가 넣�
   let it; try { it = window.RW_TPL.build(tpl, body, o); } catch (e) { console.warn('scanPants', e); return null; } if (!it) return null;
   if (Array.isArray(sp.defects)) it.defects = sp.defects;   // SAM 3가 찾은 흠집
   return Object.assign(it, { id: 'scan_pants', title: sp.name || '스캔한 바지', sub: `영상 스캔 · 바지 원형에 치수 맞춤${sp.date ? ' · ' + sp.date : ''}`, color: sp.color || it.color, pat: 'solid',
-    ...(sp.mat ? { mat: sp.mat } : {}), ...(sp.fabric ? { fabric: sp.fabric } : {}), ...(sp.thumb ? { thumb: sp.thumb } : {}), ...(sp.cutout ? { cutout: sp.cutout } : {}), ...(sp.fabricInfo ? { fabricInfo: sp.fabricInfo } : {}),
+    ...(sp.mat ? { mat: sp.mat } : {}), ...(sp.fabric ? { fabric: sp.fabric } : {}), ...(sp.thumb ? { thumb: sp.thumb } : {}), ...(sp.fabricInfo ? { fabricInfo: sp.fabricInfo } : {}),
     scan: true, tplType: tpl, tplOpts: o, scanMeasure: { hip: sp.hip, length: sp.length } });
 }
 // ---- 스캔 v8 (Colab rs_build.py): 스캔이 잰 옷 치수(scanGarments) → 이 편집기의 템플릿으로 제도한 옷장 아이템 ----
 //   상의: FreeSewing Teagan(셋인 티)을 내 몸 치수로 만들고 가슴·허리 여유 · 기장 · 소매 길이를 영상 실측에 맞춰요.
 //         옷 종류(맨투맨·후드티·셔츠·민소매)는 garmentType으로 넘겨 편집기의 '옷 종류' 기능이 이어서 바꿔요.
 //   바지: scanPantsItem (Titan, 엉덩이 여유 · 기장) · 치마: 밑단이 퍼진 정도로 GarmentCode 치마를 골라요.
-//   g = { id, kind: top|pants|skirt, name, color, thumb, cutout, date, scan, measure: {...}, garmentType, parts, defects, scanMesh, scanTex }
+//   g = { id, kind: top|pants|skirt, name, color, thumb, date, scan, measure: {...}, garmentType, parts, defects, scanMesh, scanTex }
 function scanGarmentItem(g, body) {
   if (!g || !g.id || !body || !window.RW_TPL) return null;
   const T = window.RW_TPL, m = g.measure || {}, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const extra = { title: g.name || '스캔한 옷', sub: `영상 스캔${g.date ? ' · ' + g.date : ''}`, ...(g.color ? { color: g.color } : {}), pat: 'solid', ...(g.thumb ? { thumb: g.thumb } : {}),
-    ...(g.cutout ? { cutout: g.cutout } : {}), ...(Array.isArray(g.defects) ? { defects: g.defects } : {}), scan: true, scanId: g.scan, scanMeasure: m };
+    ...(Array.isArray(g.defects) ? { defects: g.defects } : {}), scan: true, scanId: g.scan, scanMeasure: m };
   if (g.kind === 'pants') {
-    const it = scanPantsItem({ name: g.name, hip: m.hip, length: m.length, color: g.color, thumb: g.thumb, cutout: g.cutout, defects: g.defects, date: g.date }, body);
+    const it = scanPantsItem({ name: g.name, hip: m.hip, length: m.length, color: g.color, thumb: g.thumb, defects: g.defects, date: g.date }, body);
     return it ? Object.assign(it, extra, { id: g.id, sub: `영상 스캔 · 바지 원형에 치수 맞춤${g.date ? ' · ' + g.date : ''}` }) : null;
   }
   if (g.kind === 'skirt') {
@@ -19160,40 +19160,10 @@ function wlAvThumbNow() {                           // 지금 아바타 사진�
     try { const st = await wdDB(); const m = st && (WD_MINE_AV || []).find((a) => a.id === AV_NOW.id); if (m && !m.thumb) { const b = { ...m, thumb: u }; WD_MINE_AV = WD_MINE_AV.map((x) => (x.id === m.id ? b : x)); await st.mine.collection('avatars').doc(m.id).set(b); } } catch { /* keep it local */ }
   });
 }
-// SAM 3 컷아웃 (혜진): Colab의 make_cutouts.py가 스캔 영상 프레임에 SAM 3 마스크를 씌워 만든 옷 사진(배경 투명).
-//   새로 불러온 스캔 옷은 item.cutout(data URL)에 들어 있어요. 그 전에 넣은 옷은 Google Drive의 cutout_<옷>.webp를 찾아
-//   (item.scan 폴더가 있으면 그 폴더 것, 없으면 가장 최근 것) 이 브라우저에 남겨 둬요. 옷장 사진은 컷아웃 > 3D 렌더 > 썸네일 순서.
-const CUTKEY = 'rewear.cutouts.v1';
-const WL_CUTS = (() => { try { return JSON.parse(localStorage.getItem(CUTKEY) || '{}'); } catch { return {}; } })();
-const wlCutKey = (id) => { const it = D.items[id] || {}; return id + '|' + (it.scan || it.title || ''); };
-const wlCut = (id) => { const it = D.items[id]; return (it && it.cutout) || WL_CUTS[wlCutKey(id)] || null; };
-async function wlCutFetch() {
-  const ids = [...document.querySelectorAll('#wlWard .wl-wc[data-id]')].map((b) => b.dataset.id)
-    .filter((id, i, a) => a.indexOf(id) === i && /^scan_/.test(id) && !/^scan_body/.test(id) && !wlCut(id) && !(wlCutFetch.tried || {})[wlCutKey(id)]);
-  if (!ids.length || wlCutFetch.busy) return; wlCutFetch.busy = true; wlCutFetch.tried = wlCutFetch.tried || {};
-  try {
-    const mcp = await scMcp(); if (!mcp) return;
-    for (const id of ids) {
-      wlCutFetch.tried[wlCutKey(id)] = 1;
-      const it = D.items[id], g = id.slice(5).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      let files = [];
-      try { const r = await mcp.callTool(GD, 'search_files', { query: `title = 'cutout_${g}.webp'`, excludeContentSnippets: true, pageSize: 20 }, { cache: false }); files = ((r.payload && r.payload.files) || []).filter((f) => +f.fileSize > 0); } catch { continue; }
-      if (!files.length) continue;
-      files.sort((a, b) => String(b.modifiedTime).localeCompare(String(a.modifiedTime)));
-      let pick = files[0];
-      if (it.scan) for (const f of files) { try { const m = (await mcp.callTool(GD, 'get_file_metadata', { fileId: f.parentId, excludeContentSnippets: true })).payload || {}; if (m.title === it.scan) { pick = f; break; } } catch { /* keep the newest */ } }
-      try {
-        const r = await mcp.callTool(GD, 'download_file_content', { fileId: pick.id }, { cache: false }), c = r.payload && r.payload.content; if (!c) continue;
-        const url = 'data:image/webp;base64,' + c; WL_CUTS[wlCutKey(id)] = url;
-        try { localStorage.setItem(CUTKEY, JSON.stringify(WL_CUTS)); } catch { /* storage full: keep it for this visit */ }
-        document.querySelectorAll(`#wlWard .wl-wc[data-id="${id}"] img`).forEach((im) => { im.src = url; im.classList.add('cut', 'sam'); });
-      } catch { /* not readable now; the 3D cut-out stays */ }
-    }
-  } finally { wlCutFetch.busy = false; }
-}
+// 옷장 사진: 스캔한 옷은 3D 옷 그대로 (wlShot). 샘플 옷만 누끼 사진(item.cutout)을 써요.
+const wlCut = (id) => { const it = D.items[id]; return it && !it.scan && !/^scan_/.test(id) ? it.cutout || null : null; };
 const WL_SHOTS = {};
 function wlShots() {                                // one garment per frame so the slide stays smooth; the cards swap to the 3D cut-outs as they arrive
-  wlCutFetch();
   const todo = [...document.querySelectorAll('#wlWard .wl-wc[data-id]')].map((b) => b.dataset.id).filter((id, i, a) => a.indexOf(id) === i && !wlCut(id) && !WL_SHOTS[id] && !(wlShots.tried || {})[id]);
   if (!todo.length || wlShots.busy) return; wlShots.busy = true;
   const next = () => {
