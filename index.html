@@ -19099,11 +19099,12 @@ function wlShot(id) {                             // the garment alone, as it is
   const it = D.items[id]; if (!it || !ENG[id]) return null;
   const keep = clone(S), keepRef = S, cp = camera.position.clone(), ctg = controls.target.clone(), sz = renderer.getSize(new THREE.Vector2()), vo = camera.view ? { ...camera.view } : null;
   const bv = bodyMesh.visible, hv = handlesG.visible, dv = (typeof decoG !== 'undefined') ? decoG.visible : null; let mv = null; try { mv = manneq.visible; manneq.visible = false; } catch { /* no mannequin */ }
-  let url = null;
+  let url = null; const gv = [];
   try {
     const st = clone(keep); st.items = clone(DEF); st.top = it.kind === 'top' ? id : null; st.bottom = it.kind === 'top' ? null : id;
     S = st; applyFabricsAll(); rebuildAll(); handlesG.visible = false; bodyMesh.visible = false; if (dv !== null) decoG.visible = false;
     for (const e of Object.values(ENG)) e.seams.visible = false;
+    for (const [k, e] of Object.entries(ENG)) { gv.push([e.group, e.group.visible]); e.group.visible = k === id; }   // 입고 있지 않은 옷(옷장에서 막 꺼낸 스캔 옷)도 이 한 벌만 보이게
     camera.clearViewOffset(); renderer.setSize(480, 600, false); camera.aspect = 0.8; camera.updateProjectionMatrix();
     camPreset(...(it.kind === 'top' ? [0, 175, 108] : it.kind === 'pants' && !it.skirt ? [0, 215, 58] : [0, 165, 72]));
     let fv = null; try { fv = floor.visible; floor.visible = false; } catch { /* no floor */ }
@@ -19116,6 +19117,7 @@ function wlShot(id) {                             // the garment alone, as it is
       o.getContext('2d').drawImage(c, x0 - (side - w) / 2, y0 - (side - h) / 2, side, side, 0, 0, 240, 240); url = o.toDataURL('image/png');
     }
   } catch (e) { console.warn('wlShot', id, e); }
+  for (const [g, v] of gv) g.visible = v;
   S = JSON.stringify(keepRef) === JSON.stringify(keep) ? keepRef : keep;  applyFabricsAll(); rebuildAll(); for (const e of Object.values(ENG)) e.seams.visible = true;   // 1026: 같은 상태면 원래 객체로 (복사본으로 바꾸면 열린 패널의 슬라이더가 옛 상태를 고쳐 장식 크기·회전이 안 먹었어요)
   renderer.setSize(sz.x, sz.y, false); camera.aspect = sz.x / Math.max(sz.y, 1);
   if (vo && vo.enabled) camera.setViewOffset(vo.fullWidth, vo.fullHeight, vo.offsetX, vo.offsetY, vo.width, vo.height); camera.updateProjectionMatrix();
