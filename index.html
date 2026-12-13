@@ -18646,7 +18646,10 @@ async function startCamera() {
     const v = $('#scLive'), tr = SC.stream.getVideoTracks()[0], cur = tr && tr.getSettings ? tr.getSettings().deviceId : '';
     if (v) { v.srcObject = SC.stream; v.classList.toggle('mirror', !SC.deviceId && SC.facing === 'user'); }
     try { const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'), row = $('#scDevRow'), sel = $('#scDev');
-      if (row && sel && cams.length > 1) { sel.innerHTML = cams.map((d, i) => `<option value="${escapeHTML(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>${escapeHTML(d.label || '카메라 ' + (i + 1))}</option>`).join(''); row.hidden = false; } } catch { /* no list */ }
+      if (row && sel && cams.length > 1) { sel.innerHTML = cams.map((d, i) => `<option value="${escapeHTML(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>${escapeHTML(d.label || '카메라 ' + (i + 1))}</option>`).join(''); row.hidden = false; }
+      // 12-14: 전시 부스는 휴대폰을 웹캠으로 써요 (Camo · DroidCam · Iriun · 연속성 카메라) → 직접 고른 적이 없으면 휴대폰 카메라를 먼저 켜요
+      const ph = !SC.deviceId && cams.find((d) => /camo|droidcam|iriun|ivcam|iphone|continuity|연속성/i.test(d.label || ''));
+      if (ph && ph.deviceId !== cur) { SC.deviceId = ph.deviceId; return startCamera(); } } catch { /* no list */ }
   } catch (ex) { toast(ex && ex.name === 'NotAllowedError' ? '카메라 권한을 허용해 주세요. 주소창의 카메라 아이콘에서 바꿀 수 있어요' : '이 화면에서는 카메라를 쓸 수 없어요. 찍어 둔 영상을 골라 주세요'); SC.step = 'info'; renderScan(); }
 }
 function record() {
