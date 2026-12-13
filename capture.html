@@ -70,7 +70,7 @@ function record() {
     rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
     rec.onstop = () => { clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); stream = null; upload(new Blob(parts, { type: rec.mimeType || 'video/webm' })); };
     rec.start(500); const t0 = performance.now(); btn.textContent = '촬영 중 · 눌러서 멈추기'; btn.disabled = false; btn.onclick = () => rec.state === 'recording' && rec.stop();
-    timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `${Math.max(0, REC_SEC - t).toFixed(0)}초 · 천천히 한 바퀴 도세요<i><b style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></b></i>`; if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
+    timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `${Math.max(0, REC_SEC - t).toFixed(0)}초 · 회전판 위에서 그대로 서 있어요<i><b style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></b></i>`; if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
   }, 1000);
 }
 function upload(blob) {

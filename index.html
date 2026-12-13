@@ -18063,7 +18063,7 @@ function flStep0() {
   const state = SS.ownBody ? `<p class="fl-big">내 몸 스캔 완료</p><p class="note" style="margin-top:0">키 ${SS.pf.height}cm · ${escapeHTML(SS.pf.updated || '')} · 내가 스캔한 옷 ${SS.garments}벌</p>`
     : FL.sample ? `<p class="fl-big">샘플로 진행</p><p class="note" style="margin-top:0">스캔 없이 페이지에 들어 있는 샘플 몸과 옷을 써요.</p>` : `<p class="fl-big">아직 스캔 전</p><p class="note" style="margin-top:0">지금 보이는 몸과 옷은 샘플이에요.</p>`;
   return `<section><p class="eyebrow">1 / 8 · 스캔</p><h1 class="fl-h">몸과 옷을 스캔해요</h1><p class="note">영상으로 몸을 한 번, 리폼할 옷을 입고 한 번 촬영해요. 촬영이 끝나면 몸 아바타와 옷의 3D·패턴을 자동으로 만들고, 내 아바타로 편집기가 다시 열려요. 스캔 없이 샘플로 먼저 해 볼 수도 있어요.</p></section>
-<section class="fl-two"><div class="fl-card"><h2>촬영 순서</h2><ol class="g-list"><li>몸에 붙는 옷을 입고 머리부터 발끝까지 나오게 서서, 팔을 살짝 벌리고 30초 동안 천천히 한 바퀴 돌며 촬영해요 (몸 스캔).</li><li>리폼할 옷을 한 벌씩 입고 같은 방법으로 촬영해요 (옷 스캔).</li><li>촬영한 영상을 자동으로 분석해 몸 치수와 옷을 만들어요. 보통 2~4분 걸려요.</li></ol></div>
+<section class="fl-two"><div class="fl-card"><h2>촬영 순서</h2><ol class="g-list"><li>몸에 붙는 옷을 입고 머리부터 발끝까지 나오게 서서, 팔을 살짝 벌리고 회전판 위에 서서, 회전판이 30초 동안 한 바퀴 도는 동안 촬영해요 (몸 스캔).</li><li>리폼할 옷을 한 벌씩 입고 같은 방법으로 촬영해요 (옷 스캔).</li><li>촬영한 영상을 자동으로 분석해 몸 치수와 옷을 만들어요. 보통 2~4분 걸려요.</li></ol></div>
 <div class="fl-card"><h2>스캔 상태</h2>${state}<div class="g-actions">${SS.ownBody || srv ? '' : `<button class="big" data-fa="sample">${FL.sample ? '샘플로 진행 중 ✓' : '샘플로 시작하기 (스캔 없이)'}</button>`}${SS.ownBody ? `<button class="big ${!srv ? 'ghost' : ''}" data-fa="scangar">입은 옷 스캔하기</button>` : `<button class="big ${!srv ? 'ghost' : ''}" data-fa="scanbody">스캔하기 (몸 + 입은 옷)</button>`}<button class="big ghost" data-fa="flat">옷 펼쳐서 스캔 (2D)</button>${Object.keys(D.items).length ? '<button class="big ghost" data-fa="ward">저장해 둔 옷장에서 고르기</button>' : ''}${SS.ownBody || !srv ? '' : `<button class="big ghost" data-fa="sample">${FL.sample ? '샘플로 진행 중 ✓' : '샘플로 시작하기 (스캔 없이)'}</button>`}</div>
 ${srv ? '' : `<p class="note">지금은 이 화면에서 스캔할 수 없어요. <b>샘플로 시작하기</b>를 누르면 모든 과정을 먼저 체험해 볼 수 있어요.</p><details class="note ops-note"><summary>운영자용 설정</summary>${CFG.artifact ? '이 링크 안에서는 스캔할 수 없어요. 스캔 서버가 알려 주는 주소로 열면 스캔할 수 있어요.' : '스캔하려면 Colab에서 스캔 서버를 켜고, 서버가 알려 주는 주소로 여세요.'}</details>`}</div></section>`;
 }
@@ -18530,9 +18530,9 @@ function renderScan() {
     </div></div></div><aside class="sc-tips"><h3>이렇게 찍어요</h3><ul class="sc-icons">
       ${body ? `<li><svg viewBox="0 0 24 24"><path d="M8 3h8l1 6-2 12h-2l-1-9-1 9H9L7 9z"/></svg><b>몸에 붙는 옷</b><small>몸의 선이 드러나야 치수가 정확해요</small></li>` : `<li><svg viewBox="0 0 24 24"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c-1 2-2 3-4 3S9 5 8 3z"/></svg><b>리폼할 옷 입기</b><small>겉옷과 가방은 벗고 찍어요</small></li>`}
       <li><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V8M17 20V8M3 6l4-3 4 3M13 6l4-3 4 3"/></svg><b>2~3m 거리</b><small>머리부터 발끝까지 화면에 담아요</small></li>
-      <li><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></svg><b>30초 동안 천천히 한 바퀴</b><small>A자 자세로 팔은 30°쯤, 발은 어깨 너비로 벌려요</small></li>
+      <li><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v4h-4"/></svg><b>회전판 한 바퀴 · 30초</b><small>A자 자세로 팔은 30°쯤, 발은 어깨 너비로 벌려요</small></li>
       <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg><b>밝고 단순한 배경</b><small>옷과 다른 색 벽 앞에서, 역광 없이 찍어요</small></li></ul>
-      <figure class="sc-sim" aria-label="촬영 모습: 휴대폰을 2~3m 앞에 세우고, 팔을 살짝 벌린 채 30초 동안 천천히 한 바퀴 돌아요"><div class="sc-sim3d"></div><span class="sc-tag d">2~3m</span><span class="sc-tag t">한 바퀴 · 30초</span><figcaption>휴대폰을 세워 두고, 팔을 살짝 벌린 채 제자리에서 천천히 한 바퀴</figcaption></figure></aside></section>
+      <figure class="sc-sim" aria-label="촬영 모습: 휴대폰을 2~3m 앞에 세우고, 팔을 살짝 벌린 채 회전판 위에서 30초 동안 한 바퀴 돌아요"><div class="sc-sim3d"></div><span class="sc-tag d">2~3m</span><span class="sc-tag t">한 바퀴 · 30초</span><figcaption>휴대폰을 세워 두고, 팔을 살짝 벌린 채 회전판 위에서 한 바퀴</figcaption></figure></aside></section>
       ${live && /[?&]test\b/.test(location.search) ? samplesHTML() : ''}
       `;
     const sync = () => { if (!pf) o.height = $('#scHeight').value; if ($('#scName')) o.name = $('#scName').value; if ($('#scTiers')) o.tiers = $('#scTiers').value; saveScanPrefs(); };
@@ -18660,7 +18660,7 @@ function record() {
     const rec = new MediaRecorder(SC.stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}), parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
     rec.onstop = () => { stopCamera(); setClip(new Blob(parts, { type: rec.mimeType || 'video/webm' })); };
     rec.start(500); const t0 = performance.now(); btn.textContent = '촬영 중 · 눌러서 멈추기'; btn.disabled = false; btn.onclick = () => rec.state === 'recording' && rec.stop();
-    SC.timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `<b>${Math.max(0, REC_SEC - t).toFixed(0)}초</b> · 천천히 한 바퀴 도세요<i style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></i>`; if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
+    SC.timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `<b>${Math.max(0, REC_SEC - t).toFixed(0)}초</b> · 회전판 위에서 그대로 서 있어요<i style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></i>`; if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
   }, 1000);
 }
 async function loadSamples() {
