@@ -12698,7 +12698,11 @@ function drawDraftPants(TL, TH) {
   const band = 4.5, wu = +$m('#wu').value, wb = +$m('#wb').value;
   for (const pc of pcs) {
     pc.rem = []; pc.cut = []; pc.seam = [];
-    const span = (lo, hi) => pc.P.map(([x, y]) => [x, Math.min(hi(x), Math.max(lo(x), y))]);
+    const clip = (P, ok) => {   // 조각 다각형에서 ok(x, y)인 쪽만 (경계 교점은 이분법)
+      const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ia = ok(...a), ib = ok(...b); if (ia) o.push(a);
+        if (ia !== ib) { let l = 0, h = 1; for (let k = 0; k < 24; k++) { const m = (l + h) / 2; (ok(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m) === ia ? (l = m) : (h = m)); } o.push([a[0] + (b[0] - a[0]) * l, a[1] + (b[1] - a[1]) * l]); } }
+      return o; };
+    const span = (lo, hi) => clip(clip(pc.P, (x, y) => y >= lo(x)), (x, y) => y <= hi(x));
     if (ds > 0.3) { pc.rem.push(span(() => Lo - ds, () => 1e9)); pc.cut.push(curve(pc.P, () => Lo - ds)); }
     if (bk) {   // 다리 라인: 가랑이 폭 안은 평평, 옆선 쪽으로 올라감 (셰이더 briefY와 같은 높이)
       const fr = pc === pcs[0], h = fr ? BU.uBH.value : Math.max(0, BU.uBH.value - BU.uBB.value), y0 = (PP.top - BU.uYC.value) * 100, X0 = pc.cr[0];
