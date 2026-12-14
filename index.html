@@ -28568,7 +28568,8 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   function openWin() {
     if (win && !win.closed) { win.focus(); return; }
     win = window.open('', 'rewear-projector', 'popup,width=1280,height=800');
-    if (!win) { alert('팝업이 막혔어요. 주소창 오른쪽에서 이 사이트의 팝업을 허용해 주세요'); return; }
+    if (!win) { $('#pjWin').textContent = '팝업이 막혔어요 · 주소창 오른쪽에서 팝업 허용 후 다시 누르기'; return; }
+    $('#pjWin').textContent = '프로젝터 창 열기';
     const d = win.document; d.open(); d.write(`<!doctype html><meta charset="utf-8"><title>REWEAR 프로젝터</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:crosshair}canvas{display:block;width:100vw;height:100vh}#fs{position:fixed;right:14px;top:14px;font:600 15px system-ui,sans-serif;padding:10px 16px;border-radius:10px;border:0;background:#222;color:#eee;cursor:pointer}body.full #fs{display:none}</style><canvas id="c"></canvas><button id="fs">전체 화면 (이 창을 프로젝터 화면으로 옮긴 뒤 눌러요)</button>`); d.close();
     pcv = d.getElementById('c');
     d.getElementById('fs').onclick = () => d.documentElement.requestFullscreen && d.documentElement.requestFullscreen().catch(() => {});
