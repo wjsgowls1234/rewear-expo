@@ -12642,7 +12642,7 @@ function drawDraftTop(TB, TS) {
   // 배치 (mm): 위 줄 앞판 · 뒤판, 아래 줄 소매 두 장
   const gap = 40, R1 = pcs.slice(0, 2), R2 = pcs.slice(2), wOf = (pc) => (xMax(pc.P) - xMin(pc.P)) * 10, hOf = (pc) => (yMax(pc.P) - yMin(pc.P)) * 10;
   const rw = (r) => r.reduce((s_, pc) => s_ + wOf(pc), 0) + gap * (r.length - 1), rh = (r) => Math.max(...r.map(hOf)), VW = Math.max(rw(R1), rw(R2)), VH = rh(R1) + rh(R2) + gap + 40;
-  let oy = 20; for (const r of [R1, R2]) { let ox = (VW - rw(r)) / 2; for (const pc of r) { pc.tx = (x) => ox + (x - xMin(pc.P)) * 10; const top = yMax(pc.P), o2 = oy; pc.ty = (y) => o2 + (top - y) * 10; ox += wOf(pc) + gap; } oy += rh(r) + gap; }
+  let oy = 20; for (const r of [R1, R2]) { let ox = (VW - rw(r)) / 2; for (const pc of r) { const o1 = ox, x0 = xMin(pc.P); pc.tx = (x) => o1 + (x - x0) * 10; const top = yMax(pc.P), o2 = oy; pc.ty = (y) => o2 + (top - y) * 10; ox += wOf(pc) + gap; } oy += rh(r) + gap; }
   const path = (pc, L, close) => 'M' + L.map(([x, y]) => pc.tx(x).toFixed(0) + ' ' + pc.ty(y).toFixed(0)).join('L') + (close ? 'Z' : '');
   let svg = ''; const pdata = [];
   for (const pc of pcs) {
