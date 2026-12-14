@@ -14181,11 +14181,13 @@ function openWardrobe() {
 }
 
 // ---------------- guide / DPP ----------------
-function snapshot(st, view) {                     // view: [azimuth°, distance, target height] (default: the whole outfit)
+function snapshot(st, view, pair) {               // view: [azimuth°, distance, target height] (default: the whole outfit) · pair: 같은 카메라로 옷만 + 입은 모습 두 장 ({a, w})
   const keep = clone(S), keepRef = S, cp = camera.position.clone(), ctg = controls.target.clone(), sz = renderer.getSize(new THREE.Vector2());
   S = clone(st); applyFabricsAll(); rebuildAll(); handlesG.visible = false; for (const e of Object.values(ENG)) e.seams.visible = false;
   renderer.setSize(640, 800, false); camera.aspect = 0.8; camera.updateProjectionMatrix(); camPreset(...(view || [15, 250, 94]));
-  renderer.setClearColor(0xdfe7f0, 1); renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/jpeg', 0.86); renderer.setClearColor(0x000000, 0);
+  renderer.setClearColor(0xdfe7f0, 1); let a = null;
+  if (pair) { const bv = bodyMesh.visible; bodyMesh.visible = false; renderer.render(scene, camera); a = renderer.domElement.toDataURL('image/jpeg', 0.86); bodyMesh.visible = bv; }
+  renderer.render(scene, camera); const w = renderer.domElement.toDataURL('image/jpeg', 0.86), url = pair ? { a, w } : w; renderer.setClearColor(0x000000, 0);
   renderer.setSize(sz.x, sz.y, false); camera.aspect = sz.x / Math.max(sz.y, 1); camera.updateProjectionMatrix();
   S = JSON.stringify(keepRef) === JSON.stringify(keep) ? keepRef : keep;  applyFabricsAll(); rebuildAll(); handlesG.visible = true; for (const e of Object.values(ENG)) e.seams.visible = true; camera.position.copy(cp); controls.target.copy(ctg); controls.update();   // 1026: 같은 상태면 원래 객체로 (복사본으로 바꾸면 열린 패널의 슬라이더가 옛 상태를 고쳐 장식 크기·회전이 안 먹었어요)
   return url;
@@ -25385,11 +25387,11 @@ function tlLerp(a, b, t) {
     const IMG = [], st = { i: 0, play: false, t: 0, cur: 0, kf: -1, busy: false };   /* 처음엔 완성 모습만, 재생은 누를 때 (혜진 10-24 댓글) */
     const alive = () => box.isConnected && !$('#guide').hidden;
     const thumb = (j) => { if (IMG[j] && !F[j].mid) { const t = segs[F[j].kf] && segs[F[j].kf].querySelector('img'); if (t && !t.src) t.src = IMG[j]; } };
-    const render = (i) => { if (!IMG[i]) { IMG[i] = { a: shotOfState(F[i].state, false, '#dfe7f0') || '', w: snapshot(F[i].state) }; } return IMG[i]; };   /* 옷만 + 입은 모습 두 장 (혜진 10-25) */
+    const render = (i) => { if (!IMG[i]) IMG[i] = snapshot(F[i].state, null, true); return IMG[i]; };   /* 옷만 + 입은 모습 두 장 (혜진 10-25) · 12-14: 같은 카메라·같은 크기로 찍어서 두 창의 옷 위치가 같고, 기장이 줄면 그대로 보여요 */
     const ahead = () => { if (st.busy || !alive()) return; const n = IMG.findIndex((x, i) => !x) , j = n < 0 ? IMG.length : n; if (j >= F.length) { buf.style.width = '100%'; return; } st.busy = true; const go = (fn) => (st.play ? setTimeout(fn, 0) : (window.requestIdleCallback ? requestIdleCallback(() => setTimeout(fn, 120), { timeout: 900 }) : setTimeout(fn, 250))); go(() => { try { if (alive()) render(j); } catch (e) { IMG[j] = IMG[j - 1] || ''; } st.busy = false; buf.style.width = (100 * IMG.filter(Boolean).length / F.length) + '%'; if (j + 1 < F.length) ahead(); }); };
     const mmss = (m) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return `${h}:${String(r).padStart(2, '0')}`; };
     const paint = (i) => {
-      const f = F[i]; im[0].src = IMG[i].a || IMG[i].w; im[1].src = IMG[i].w;   /* 그림 한 장만 두고 바꿔 끼워요 (겹친 두 번째 그림이 남아 보이던 문제) */
+      const f = F[i]; im[0].src = IMG[i].a; im[1].src = IMG[i].w;   /* 그림 한 장만 두고 바꿔 끼워요 (겹친 두 번째 그림이 남아 보이던 문제) */
       tc.lastChild.textContent = `${mmss(f.min)} / ${mmss(total)}`; bar.style.width = knob.style.left = (100 * i / (F.length - 1)) + '%';
       { const idle = box.classList.contains('idle'), k = idle ? KS : f.mid ? K[f.kf + 1] : K[f.kf], ph = cap.querySelector('.ph'); ph.className = `ph ph-${k.ph}`; ph.textContent = k.ph; cap.querySelector('b').textContent = k.t; cap.querySelector('b').title = k.t; cap.querySelector('small').textContent = f.mid && !idle ? '작업하는 중…' : k.s; }
       const on = f.mid ? f.kf + 0.5 : f.kf; segs.forEach((b, j) => { b.classList.toggle('past', j < on); b.classList.toggle('on', j === f.kf && !f.mid); });
