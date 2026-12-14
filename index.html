@@ -12657,10 +12657,84 @@ function drawDraftTop(TB, TS) {
   $m('#patSvg').innerHTML = `<svg viewBox="0 0 ${VW.toFixed(0)} ${VH.toFixed(0)}" style="width:100%;height:auto;display:block;max-height:70vh" role="img" aria-label="고친 패턴">${svg}</svg>`;
   return mx;
 }
+// 12-14: 바지 원형 제도 — 3D를 펼치지 않고, 스캔한 바지 치수(허리·엉덩이·허벅지·무릎·밑단 둘레, 밑위, 다리 길이)로 패턴사 방식 앞판·뒤판을 그려요
+function hullLen(Q) {   // 단면 점들의 볼록 껍질 둘레 (m)
+  if (Q.length < 3) return 0; Q.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of Q) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = Q.length - 1; i >= 0; i--) { const p = Q[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const H = lo.slice(0, -1).concat(up.slice(0, -1)); let s = 0; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length]; s += Math.hypot(a[0] - b[0], a[1] - b[1]); } return s;
+}
+function pantsMeasure() {   // cm
+  const { P0, LEG, L, top, crotch } = PP, nV = P0.length / 3;
+  const ring = (y) => { const Q = []; for (let v = 0; v < nV; v++) if (Math.abs(P0[v * 3 + 1] - y) < 0.008) Q.push([P0[v * 3], P0[v * 3 + 2]]); return hullLen(Q) * 100; };
+  const legRing = (l, t) => {   // 다리 축에 수직인 단면
+    const u = new THREE.Vector3(1, 0, 0).sub(l.a.clone().multiplyScalar(l.a.x)).normalize(), w = l.a.clone().cross(u), Q = [];
+    for (let v = 0; v < nV; v++) { if (LEG[v] !== l.lab) continue; const p = new THREE.Vector3(P0[v * 3], P0[v * 3 + 1], P0[v * 3 + 2]).sub(l.c); if (Math.abs(p.dot(l.a) - t) < 0.008) Q.push([p.dot(u), p.dot(w)]); }
+    return hullLen(Q) * 100;
+  };
+  let H = 0, hipY = crotch + 0.1; for (let y = crotch + 0.04; y < top - 0.06; y += 0.01) { const g = ring(y); if (g > H) { H = g; hipY = y; } }
+  const avg = (f) => (f(L[0]) + f(L[1])) / 2, LL = avg((l) => (l.tmax - l.t0) * 100);
+  return { W: ring(top - 0.015), H, T: avg((l) => legRing(l, l.t0 + 0.03)), K: avg((l) => legRing(l, l.t0 + (l.tmax - l.t0) * 0.45)), Hm: avg((l) => legRing(l, l.tmax - 0.02)),
+    R: (top - crotch) * 100, yH: (top - hipY) * 100, Lo: (top - crotch) * 100 + LL };
+}
+function drawDraftPants(TL, TH) {
+  const M = PP.dm || (PP.dm = pantsMeasure()), { W, H, T, K, Hm, R, Lo } = M, yH = Math.min(R * 0.85, Math.max(R * 0.5, M.yH));
+  const ext = Math.min(0.25 * H, Math.max(0.12 * H, T + 2 - H / 2)), yK = R + (Lo - R) * 0.45, bz = (a, c, b, n = 10) => { const o = []; for (let i = 1; i <= n; i++) { const t = i / n; o.push([(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * c[1] + t * t * b[1]]); } return o; };
+  const piece = (front) => {   // x: 옆선 0 → 앞(뒤) 중심 쪽 +, y: 허리에서 아래로 (cm)
+    const hw = H / 4 + (front ? -1 : 1), ex = ext * (front ? 0.32 : 0.68), dr = front ? 0 : 1, cr = [hw + ex, R + dr], xc = (hw + ex) / 2 + (front ? 0 : -1);
+    const kh = (K / 2 + (front ? -1 : 1)) / 2, hh = (Hm / 2 + (front ? -1 : 1)) / 2;
+    const ct = front ? [hw - 1, 0] : [hw - 3, -2.5], sw = [Math.min(hw * 0.3, Math.max(-1, ct[0] - W / 4)), 0];
+    const side = [sw, ...bz(sw, [0, yH * 0.4], [0, yH], 6), ...bz([0, yH], [0.2 * (xc - kh), R], [xc - kh, yK], 8)], hem = [[xc - hh, Lo], [xc + hh, Lo]];
+    const ins = [cr, ...bz(cr, [xc + kh + (cr[0] - xc - kh) * 0.25, R + (yK - R) * 0.45], [xc + kh, yK], 8)];
+    const crotch = bz([hw, yH], [hw, cr[1]], cr, 8);
+    const out = [ct, ...side, ...hem, ...ins.slice().reverse(), ...crotch.slice(0, -1).reverse(), [hw, yH]];
+    return { name: front ? '앞판 ×2' : '뒤판 ×2', P: out, side: side.concat([hem[0]]), ins: ins.concat([hem[1]]), cr, ct };
+  };
+  const pcs = [piece(true), piece(false)], mx = { side: 0, inseam: 0 }, ds = S.pd || 0, bk = BU.uBK.value > 0.5;
+  const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const xr = (P) => [Math.min(...P.map((q) => q[0])), Math.max(...P.map((q) => q[0]))];
+  const curve = (P, f) => { const [a, b] = xr(P), o = []; for (let i = 0; i <= 80; i++) { const x = a + (b - a) * i / 80, y = f(x); if (inside(P, x, y)) o.push([x, y]); } return o; };
+  const band = 4.5, wu = +$m('#wu').value, wb = +$m('#wb').value;
+  for (const pc of pcs) {
+    pc.rem = []; pc.cut = []; pc.seam = [];
+    const span = (lo, hi) => pc.P.map(([x, y]) => [x, Math.min(hi(x), Math.max(lo(x), y))]);
+    if (ds > 0.3) { pc.rem.push(span(() => Lo - ds, () => 1e9)); pc.cut.push(curve(pc.P, () => Lo - ds)); }
+    if (bk) {   // 다리 라인: 가랑이 폭 안은 평평, 옆선 쪽으로 올라감 (셰이더 briefY와 같은 높이)
+      const fr = pc === pcs[0], h = fr ? BU.uBH.value : Math.max(0, BU.uBH.value - BU.uBB.value), y0 = (PP.top - BU.uYC.value) * 100, X0 = pc.cr[0];
+      const f = (x) => { const u = Math.min(1, Math.max(0, (X0 - x) / Math.max(1, X0))); return Math.max(R - 1, y0) - (h * u + BU.uBS.value * 4 * u * (1 - u)) * 100; };
+      pc.rem.push(span(f, () => 1e9)); pc.cut.push(curve(pc.P, f));
+    }
+    const ext_ = (pc === pcs[0] ? wu : wu + wb);
+    if (ext_ < 0) { pc.rem.push(span(() => band, () => band - ext_)); pc.cut.push(curve(pc.P, () => band), curve(pc.P, () => band - ext_)); }
+    if (TL || TH) for (const [E, key, sg] of [[pc.side, 'side', 1], [pc.ins, 'inseam', -1]]) {
+      const q = E.map(([x, y]) => { let m = 0;
+        if (y > R && TL) { const l = PP.L[0]; m = tabAt(TL[0], (y - R) / (Lo - R) * (l.tmax - l.t0)) / 4; }
+        else if (y <= R && key === 'side' && TH) m = tabAt(TH, PP.top - y / 100 - PP.y0) / 4;
+        mx[key] = Math.max(mx[key], m); return [x + sg * m * 100, y]; });
+      if (q.some((p, i) => Math.abs(p[0] - E[i][0]) > 0.05)) pc.seam.push(q);
+    }
+  }
+  const gap = 40, wOf = (pc) => (xr(pc.P)[1] - xr(pc.P)[0]) * 10, VW = wOf(pcs[0]) + wOf(pcs[1]) + gap, top = Math.min(...pcs.flatMap((pc) => pc.P.map((q) => q[1]))), VH = (Lo - top) * 10 + 60;
+  let ox = 0, svg = ''; const pdata = [];
+  for (const pc of pcs) {
+    const o1 = ox, x0 = xr(pc.P)[0], tx = (x) => o1 + (x - x0) * 10, ty = (y) => 30 + (y - top) * 10; ox += wOf(pc) + gap;
+    const path = (L, close) => L.length < 2 ? '' : 'M' + L.map(([x, y]) => tx(x).toFixed(0) + ' ' + ty(y).toFixed(0)).join('L') + (close ? 'Z' : '');
+    const out = path(pc.P, true), fill = pc.rem.map((r) => path(r, true)).join(''), line = pc.cut.map((c) => path(c, false)).join(''), seam = pc.seam.map((c) => path(c, false)).join('');
+    const cx = tx((xr(pc.P)[0] + xr(pc.P)[1]) / 2), cy = ty(R * 0.6);
+    pdata.push({ name: pc.name, fill, out, seam, line, cx, cy });
+    svg += `<path d="${out}" fill="#fbf8f2" stroke="none"/><path d="${fill}" fill="#d9d3cc" stroke="none"/><path d="${out}" fill="none" stroke="#16181c" stroke-width="2.2"/>`
+      + (seam ? `<path d="${seam}" fill="none" stroke="#1f5fd1" stroke-width="4" stroke-dasharray="14 8"/>` : '') + (line ? `<path d="${line}" fill="none" stroke="#d4462a" stroke-width="5" stroke-linecap="round"/>` : '')
+      + `<path d="M${tx((pc.side[pc.side.length - 1][0] + pc.ins[pc.ins.length - 1][0]) / 2).toFixed(0)} ${ty(R).toFixed(0)}V${ty(Lo - 3).toFixed(0)}" stroke="#9aa0ab" stroke-width="1.5" stroke-dasharray="6 6"/>`
+      + `<text x="${cx.toFixed(0)}" y="${cy.toFixed(0)}" font-size="30" text-anchor="middle" fill="#5d6270">${pc.name}</text>`;
+  }
+  PATDATA[TARGET] = pdata;
+  $m('#patSvg').innerHTML = `<svg viewBox="0 0 ${VW.toFixed(0)} ${VH.toFixed(0)}" style="width:100%;height:auto;display:block;max-height:70vh" role="img" aria-label="고친 패턴">${svg}</svg>`;
+  return { ...mx, M };
+}
 function drawPantsPattern() {
   $m('#patTitle').textContent = '고친 패턴: 바지 (원래 옷 위에 표시)';
-  const PT = PATS['pants_' + curP];
-  if (!PT || !PP || !PANTS) { $m('#patSvg').innerHTML = `<p class="note" style="margin:0">${(window.__rwPatMsg && window.__rwPatMsg.pants) || '리폼한 옷의 패턴을 분석하는 중이에요 (30초 안팎)…'}</p>`; $m('#patRows').innerHTML = ''; return; }
+  if (!PP || !PANTS) { $m('#patSvg').innerHTML = '<p class="note" style="margin:0">바지를 불러오는 중이에요…</p>'; $m('#patRows').innerHTML = ''; return; }
   const { P0, LEG, L } = PP, A = PANTS.geometry.attributes.aRef.array, nV = P0.length / 3, bk = BU.uBK.value > 0.5, ds = S.pd / 100;
   const wu = +$m('#wu').value / 100, wb = +$m('#wb').value / 100, band = 0.045, yb0 = PP.top - band, ys = PANTS_CROTCH + 0.05;
   const cut = new Float32Array(nV).fill(-1); let lower = 0, raise = 0;
@@ -12679,22 +12753,19 @@ function drawPantsPattern() {
     TL = L.map((l) => takeTable(nV, (v) => LEG[v] === l.lab, (v) => { const i = v * 3, q = (p) => { const dx = p[i] - l.c.x, dy = p[i + 1] - l.c.y, dz = p[i + 2] - l.c.z, t = dx * l.a.x + dy * l.a.y + dz * l.a.z; return [t, Math.hypot(dx - l.a.x * t, dy - l.a.y * t, dz - l.a.z * t)]; }; const [t, r0] = q(P0), [, r1] = q(R); return [t - l.t0, r0 - r1]; }));
     TH = takeTable(nV, (v) => !LEG[v], (v) => { const i = v * 3; return [P0[i + 1] - PP.y0, Math.hypot(P0[i] - PP.gx, P0[i + 2] - PP.zc) - Math.hypot(R[i] - PP.gx, R[i + 2] - PP.zc)]; });
   }
-  const shiftOf = R ? (pc, i) => {   // 다리: 옆선·안솔기 앞뒤 4줄이 나눔 · 엉덩이: 옆선 앞뒤 2줄 × 양쪽
-    let x = 0, y = 0, z = 0; for (let j = pc.st[i]; j < pc.st[i + 1]; j++) { const v = pc.ids[j], w = pc.ws[j]; x += w * P0[v * 3]; y += w * P0[v * 3 + 1]; z += w * P0[v * 3 + 2]; }
-    if (y < PP.ylim) { const k = x < PP.gx ? 0 : 1, l = L[k]; return tabAt(TL[k], (x - l.c.x) * l.a.x + (y - l.c.y) * l.a.y + (z - l.c.z) * l.a.z - l.t0) / 4; }
-    return tabAt(TH, y - PP.y0) / 4;
-  } : null;
   ARCUT.pants = cut;
-  const mxs = renderPat(PT, cut, shiftOf, null, [[1, 2, 3, 4], []]), rows = [];
+  const D = drawDraftPants(TL[0] ? TL : null, TH), { M } = D, rows = [];
   if (ds > 0) rows.push(['밑단', `양쪽 다리 끝에서 ${S.pd.toFixed(1)}cm 잘라 냄`]);
   if (bk) rows.push(['삼각팬티', '다리를 빨간 선(다리 라인)을 따라 잘라 냄']);
   if (lower > 0.0005) rows.push(['허리선 내리기', `허리 밴드(맨 위 4.5cm)를 떼고 그 아래 천을 최대 ${(lower * 100).toFixed(1)}cm 잘라 낸 뒤 밴드를 다시 닮`]);
   if (raise > 0.0005) rows.push(['허리선 올리기', `원단을 늘릴 수는 없어서 밴드 아래에 최대 ${(raise * 100).toFixed(1)}cm 천을 덧대야 해요`]);
-  const mm = Math.max(mxs.side || 0, mxs.inseam || 0);
+  const mm = Math.max(D.side, D.inseam);
   if (mm > 0.0005) rows.push(['바지통', `옆선·안솔기를 최대 ${(mm * 100).toFixed(1)}cm씩 안으로 박음 (한 다리 둘레 최대 ${(mm * 400).toFixed(1)}cm 줄임)`]);
   if (S.pel) rows.push(['밑단 고무줄', '밑단을 접어 고무줄을 넣음 (패턴 선은 그대로)']);
   if (!rows.length) rows.push(['고친 곳', '아직 없음 · 3D에서 고치면 여기 선이 생겨요']);
-  patRows(rows, PT);
+  const c = (v) => v.toFixed(1);
+  rows.push(['패턴', `바지 원형 제도 · 허리 ${c(M.W)} · 엉덩이 ${c(M.H)} · 허벅지 ${c(M.T)} · 무릎 ${c(M.K)} · 밑단 ${c(M.Hm)} · 밑위 ${c(M.R)} · 바깥 기장 ${c(M.Lo)} cm (둘레는 한 바퀴)`]);
+  $m('#patRows').innerHTML = rows.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join('');
 }
 // 세 파일 모두 촬영 기울기 보정을 마친 좌표 (fit_body.py)
 const GM = {}; let curG = null;
@@ -13334,9 +13405,9 @@ function apply() {
 
 }
 
-function init(o) {   // o: { top, pants: ArrayBuffer(GLB), patTop, patPants: JSON, body: { P, N } (m, 이 좌표) , loader }
+function init(o) {   // o: { top, pants: ArrayBuffer(GLB), patTop: JSON, body: { P, N } (m, 이 좌표) , loader }
   GRID.orig = o.body; AV.orig = { visible: false }; AV.fit = { visible: false };
-  if (o.patTop) loadPat('cloth', o.patTop); if (o.patPants) loadPat('pants_old', o.patPants);
+  if (o.patTop) loadPat('cloth', o.patTop);
   const parse = (buf) => (buf ? new Promise((ok, no) => o.loader.parse(buf, '', ok, no)) : Promise.resolve(null));   // 12-11: 스캔 결과에 상의나 바지 하나만 있어도 돼요
   return Promise.all([parse(o.top), parse(o.pants)]).then(([gc, pg]) => {
     if (gc) GM.cloth = firstMesh(gc); if (pg) PM.old = firstMesh(pg);
@@ -13402,7 +13473,7 @@ function meshCore() {
     const jsn = (id) => buf(id).then((b) => JSON.parse(new TextDecoder().decode(b)));
     MC.buf = buf; MC.bodyP = P;   // 12-14: 리폼 후 패턴 분석 때 3D 옷(GLB)과 몸(가랑이 높이)을 다시 써요
     const opt = (it, k, f) => (it && it.mesh && it.mesh[k] ? f(it.mesh[k]) : Promise.resolve(null));
-    Promise.all([opt(top, 'glb', buf), opt(pants, 'glb', buf), opt(top, 'pat', jsn), opt(pants, 'pat', jsn)]).then(([t, pa, pt, pp]) => core.init({ top: t, pants: pa, patTop: pt, patPants: pp, body: { P, N, map }, loader: new GLTFLoader() })).then(() => {
+    Promise.all([opt(top, 'glb', buf), opt(pants, 'glb', buf), opt(top, 'pat', jsn)]).then(([t, pa, pt]) => core.init({ top: t, pants: pa, patTop: pt, body: { P, N, map }, loader: new GLTFLoader() })).then(() => {
       // 옷과 초크선을 옷마다 따로 보이고 숨기도록 그룹으로 나눠요
       const L = core.lines(), topL = L.slice(0, 1).concat(L.slice(2, 8)), pantsL = [L[1]].concat(L.slice(8));
       if (core.G) MC.groups.top.add(core.G, ...topL); if (core.PANTS) MC.groups.pants.add(core.PANTS, ...pantsL);
@@ -13536,21 +13607,14 @@ class MeshEngine {
   /* 12-14: 리폼 후 패턴 분석 — 스캔 때는 패턴을 안 만들어요. 고친 패턴·설계서를 처음 볼 때 스캔 서버(/api/pattern)에 3D 옷을 보내 펼쳐 받아요 */
   ensurePat() {
     if (this.kind === 'top' && MESHCORE && MESHCORE.core.setDraft && this.it && Array.isArray(this.it.geom) && this.it.geom.some((p) => p.name === '소매')) { if (MESHCORE.core.draftG !== this.it.geom) MESHCORE.core.setDraft('top', this.it.geom, this.it.draft); return; }   // 12-14: 상의는 서버에서 펼치지 않고 원형 제도 패턴
-    const MC = MESHCORE, key = this.kind === 'top' ? 'cloth' : 'pants_old', ref = this.it && this.it.mesh && this.it.mesh.glb;
+    if (this.kind !== 'top') return;   // 바지는 편집기에서 원형 제도 (drawDraftPants)
+    const MC = MESHCORE, key = 'cloth', ref = this.it && this.it.mesh && this.it.mesh.glb;
     if (!this.ready || !MC || !MC.core.hasPat || MC.core.hasPat(key) || !ref || !MC.buf || this._patReq || (this._patFail && Date.now() - this._patFail < 30000)) return;
     const msg = (t) => { window.__rwPatMsg = { ...(window.__rwPatMsg || {}), [this.kind]: t }; };
     const s = scanServer(); if (!s) { msg('패턴 분석에는 스캔 서버 연결이 필요해요 (운영자 설정에서 서버 주소를 넣어 주세요).'); return; }
     msg('리폼한 옷의 패턴을 분석하는 중이에요 (30초 안팎)…');
     this._patReq = (async () => {
       const q = { k: s.key, kind: this.kind };
-      if (this.kind === 'pants') {   // 가랑이 높이: 서버 스캔 단계와 같은 방법 (아바타 엉덩이 높이의 가운데 세로줄에서 가장 낮은 몸 점)
-        const P = MC.bodyP, n = P.length / 3; let lo = Infinity, hi = -Infinity; for (let v = 0; v < n; v++) { lo = Math.min(lo, P[3 * v + 1]); hi = Math.max(hi, P[3 * v + 1]); }
-        const Hm = hi - lo, hip = (+((typeof D !== 'undefined' && D.body && D.body.hip_h) || 0) || Hm * 48) / 100, xs = [];
-        for (let v = 0; v < n; v++) if (Math.abs(P[3 * v + 1] - hip) < 0.02) xs.push(P[3 * v]);
-        xs.sort((a, b) => a - b); const cx = xs.length ? xs[xs.length >> 1] : 0; let cr = Infinity;
-        for (let v = 0; v < n; v++) if (Math.abs(P[3 * v] - cx) < 0.012 && P[3 * v + 1] > 0.25 * Hm) cr = Math.min(cr, P[3 * v + 1]);
-        q.crotch = (isFinite(cr) ? cr : hip - 0.08).toFixed(4);
-      }
       const glb = await MC.buf(ref);
       const r = await fetch(`${s.base || ''}/api/pattern?${new URLSearchParams(q)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: glb });
       const j = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
