@@ -2321,7 +2321,9 @@ body[data-fs="6"] #modebar{top:auto;bottom:16px;white-space:nowrap;max-width:cal
 .wl-hk{display:block;width:54px;height:27px;margin:0 auto;fill:none;stroke:#7a8492;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
 .wl-hang .wl-wc img,.wl-hang .wl-wc img.cut{display:block;width:100%;aspect-ratio:1;margin-top:-5px;object-fit:contain;background:none;padding:0;border-radius:0;filter:drop-shadow(0 9px 9px rgba(20,35,70,.22))}
 .wl-hang .wl-wc b,.wl-hang .wl-wc small{display:none}
-.wl-hang .wl-wc img.sam{object-position:50% 0}   /* SAM 3 사진 컷아웃: 옷걸이 바로 아래에 붙여요 */
+.wl-hang .wl-wc img.sam{object-position:50% 0}
+.wl-ren{margin-left:6px;border:0;background:none;color:inherit;opacity:.6;cursor:pointer;font:inherit;font-size:.9em;padding:0 4px}.wl-ren:hover{opacity:1}
+.wl-renf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}.wl-renf input,.wl-renf select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0}.wl-renf input{width:10em}   /* SAM 3 사진 컷아웃: 옷걸이 바로 아래에 붙여요 */
 .wl-hang .wl-wdel{top:34px;right:2px;opacity:0}
 .wl-hang:hover .wl-wdel,.wl-hang.on .wl-wdel,.wl-hang .wl-wdel:focus-visible{opacity:.9}
 .wl-rcap{display:flex;align-items:center;justify-content:center;gap:12px;margin:2px 0 4px}
@@ -14422,6 +14424,7 @@ const MAT_WORDS = [
 const matFromText = (t) => { for (const [k, re] of MAT_WORDS) if (re.test(t || '')) return k; return null; };
 function matGuess(it) {                          // { key, why }: what the garment is made of, and how we know
   const fi = it.fabricInfo && it.fabricInfo.fabric, conf = fi ? fi.confidence || 0 : 0;
+  if (it.matUser && FAB_MAT[it.mat]) return { key: it.mat, why: '직접 고른 원단' };
   if (it.mat && FAB_MAT[it.mat] && (!fi || conf >= 0.5)) return { key: it.mat, why: fi ? `스캔 분석 (확신 ${Math.round(conf * 100)}%)` : '저장된 원단' };
   for (const [src, t] of [['원단 설명', /추정/.test(it.fabric || '') ? '' : it.fabric], ['옷 이름', it.title], ['원단 설명(추정)', it.fabric], ['옷 설명', it.sub]]) { /* a low-confidence guess ('추정') yields to the garment's name */ const k = matFromText(t); if (k && !(src === '옷 설명' && /템플릿|스캔|사진/.test(t) && !matFromText(String(t).replace(/템플릿|펼침 스캔|사진/g, '')))) return { key: k, why: `${src} '${String(t).slice(0, 20)}'` }; }
   if (it.mat && FAB_MAT[it.mat]) return { key: it.mat, why: `스캔 분석 (확신 ${Math.round(conf * 100)}%, 낮음)` };
@@ -19122,11 +19125,24 @@ function wlWardHTML() {
     const grid = (list, slot, label) => { const it = list.includes(S[slot]) ? D.items[S[slot]] : null;
       if (!list.length) return `<h3>${label}</h3><p class="wl-wn">아직 없어요</p>`;
       return `<h3>${label}<small>${list.length}벌</small></h3><div class="wl-rack" data-rack="${slot}"><div class="wl-rrow">${list.map((i) => card(i, slot)).join('')}</div></div>
-        <div class="wl-rcap"><button class="wl-rarr" type="button" data-wa="cyc" data-slot="${slot}" data-d="-1" aria-label="이전 ${label}">‹</button><span>${it ? `<b>${escapeHTML(it.title)}</b><small>${escapeHTML(it.fabric || it.sub || '')}</small>` : '<small>옷을 누르면 앞으로 꺼내져요</small>'}</span><button class="wl-rarr" type="button" data-wa="cyc" data-slot="${slot}" data-d="1" aria-label="다음 ${label}">›</button></div>`; };
+        <div class="wl-rcap"><button class="wl-rarr" type="button" data-wa="cyc" data-slot="${slot}" data-d="-1" aria-label="이전 ${label}">‹</button><span>${it && wlWardHTML.ren === slot ? wlRenForm(S[slot]) : it ? `<b>${escapeHTML(it.title)}<button class="wl-ren" type="button" data-wa="ren" data-slot="${slot}" aria-label="${escapeHTML(it.title)} 이름·원단 고치기" title="이름·원단 고치기">✎</button></b><small>${escapeHTML(it.fabric || it.sub || '')}</small>` : '<small>옷을 누르면 앞으로 꺼내져요</small>'}</span><button class="wl-rarr" type="button" data-wa="cyc" data-slot="${slot}" data-d="1" aria-label="다음 ${label}">›</button></div>`; };
     wlWardHTML.lists = { top: tops, bottom: bots };
     body = `<div class="wl-wb"><div class="wl-wsrc"><b>${src === 'mine' ? '내 옷장' : src === 'worn' ? '입고 있는 옷' : '샘플 옷'}</b><button class="chip" data-wa="menu">옷 추가 · 바꾸기</button></div>${grid(tops, 'top', '상의')}${grid(bots, 'bottom', '하의')}</div>`;
   }
   return head + body + foot;
+}
+// 12-14 (혜진): 스캔이 옷 이름·원단을 잘못 알아봤을 때 옷장에서 바로 고쳐요 (이름 · 원단 → 시뮬레이션 물성도 같이)
+function wlRenForm(id) {
+  const it = D.items[id], cur = matGuess(it).key;
+  return `<form class="wl-renf" data-renid="${escapeHTML(id)}"><input name="t" maxlength="30" value="${escapeHTML(it.title)}" aria-label="옷 이름"><select name="m" aria-label="원단">${MAT_ORDER.map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escapeHTML(FAB_MAT[k].n)}</option>`).join('')}</select><button type="submit" class="chip">저장</button><button type="button" class="chip" data-wa="renx">취소</button></form>`;
+}
+function wlRenSave(id, title, mat) {
+  const it = D.items[id]; if (!it) return;
+  it.title = title.trim() || it.title; if (FAB_MAT[mat]) { it.mat = mat; it.matUser = true; it.fabric = FAB_MAT[mat].n; }
+  try { const w = JSON.parse(localStorage.getItem(WARDKEY) || '{}'); if (w[id]) { w[id] = it; localStorage.setItem(WARDKEY, JSON.stringify(w)); } } catch { /* storage unavailable */ }
+  try { wdPutMine(id, it)?.catch?.(() => {}); } catch { /* local only */ }
+  try { applyFabricsAll(); } catch { /* editor not ready */ }
+  toast(`'${it.title}' · ${it.fabric}(으)로 고쳤어요`);
 }
 function wlShot(id) {                             // the garment alone, as it is in 3D: no body, transparent, cropped to the cloth
   const it = D.items[id]; if (!it || !ENG[id]) return null;
@@ -19232,6 +19248,7 @@ function wlWardOpen(keep) {   // keep: 리폼 단계에서 '이전'으로 돌아
   if (!narrow) { const pad = 8; p.style.left = (ar.left + pad) + 'px'; p.style.top = Math.max(ar.top, 110) + 'px'; p.style.width = (ar.width - pad * 2) + 'px'; p.style.height = (Math.min(ar.bottom, window.innerHeight - 24) - Math.max(ar.top, 110)) + 'px'; }
   wlWardHTML.menu = false; if (!keep) { wlWardSrc(null); S.top = null; S.bottom = null; }   // the wardrobe always opens empty: add clothes or pick the samples
   p.innerHTML = wlWardHTML(); document.body.appendChild(p);
+  p.addEventListener('submit', (e) => { const f = e.target.closest('.wl-renf'); if (!f) return; e.preventDefault(); wlRenSave(f.dataset.renid, f.t.value, f.m.value); wlWardHTML.ren = null; wlWardShow(); wlWardRender(); });
   p.addEventListener('click', (e) => {
     const dl = e.target.closest('[data-wdel]');
     if (dl) { const id = dl.dataset.wdel; if (wlWardHTML.delAsk !== id) { wlWardHTML.delAsk = id; wlWardRender(); clearTimeout(wlWardHTML.delT); wlWardHTML.delT = setTimeout(() => { if (wlWardHTML.delAsk === id) { wlWardHTML.delAsk = null; if ($('#wlWard')) wlWardRender(); } }, 6000); return; }   // 1029: 행거에서는 3초가 짧아 고르기 전에 접혔어요 → 6초
@@ -19244,8 +19261,10 @@ function wlWardOpen(keep) {   // keep: 리폼 단계에서 '이전'으로 돌아
       wlWardShow(); wlWardRender(); return; }
     const c = e.target.closest('[data-ws]'), a = e.target.closest('[data-wa]');
     if (c) { const sl = c.dataset.ws, id = c.dataset.id; if (S[sl] && S[sl] !== id && D.items[S[sl]]) toast(`${sl === 'top' ? '상의' : '하의'}는 한 벌씩 입혀 봐요 · '${D.items[id].title}'(으)로 바꿨어요`); S[sl] = S[sl] === id ? null : id; wlWardHTML.just = S[sl]; EDIT = ENG[S.top] || ENG[S.bottom] || EDIT; wlWardShow(); wlWardRender(`[data-ws][data-id="${id}"]`); return; }   // 1026: 다른 상의를 고르면 바꿨다고 알려요
+    if (a && a.dataset.wa === 'ren') { wlWardHTML.ren = a.dataset.slot; wlWardRender(); setTimeout(() => $('#wlWard .wl-renf input')?.select(), 30); return; }
+    if (a && a.dataset.wa === 'renx') { wlWardHTML.ren = null; wlWardRender(); return; }
     if (a && a.dataset.wa === 'cyc') {                // ‹ › : 행거에서 옆 옷을 앞으로 꺼내요
-      const sl = a.dataset.slot, d = +a.dataset.d, L = (wlWardHTML.lists || {})[sl] || []; if (!L.length) return;
+      const sl = a.dataset.slot, d = +a.dataset.d, L = (wlWardHTML.lists || {})[sl] || []; if (!L.length) return; wlWardHTML.ren = null;
       const i = L.indexOf(S[sl]); S[sl] = L[i < 0 ? (d > 0 ? 0 : L.length - 1) : (i + d + L.length) % L.length]; wlWardHTML.just = S[sl];
       EDIT = ENG[S.top] || ENG[S.bottom] || EDIT; wlWardShow(); wlWardRender(`[data-wa="cyc"][data-slot="${sl}"][data-d="${d}"]`); return; }
     const m = e.target.closest('[data-wm]');
