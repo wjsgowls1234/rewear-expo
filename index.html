@@ -26459,9 +26459,13 @@ document.head.appendChild(css);
 function renderWorn() {
   const { THREE, scene } = window.__RWX, groups = R.worn().map((e) => e.group);
   if (!groups.length) return null;
-  const inG = (o) => { for (let n = o; n; n = n.parent) if (groups.includes(n)) return true; return false; }, hid = [];
+  /* 12-14: 옷만 찍으면 기장을 알 수 없어요(7부 바지도 사진에 꽉 차요) → 회색 마네킹(내 몸)에 입힌 채로 찍어서 밑단이 몸 어디쯤인지 보이게 해요 */
+  const body = window.__RWX.bodyMesh, inG = (o) => { if (o === body) return true; for (let n = o; n; n = n.parent) if (groups.includes(n)) return true; return false; }, hid = [];
+  const bodyVis = body.visible, bodyCol = body.material.color.getHex(); body.visible = true; body.material.color.setHex(0xd2d2d2);
   scene.traverse((o) => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return; const keep = inG(o) && !(o.userData && (o.userData.handle || o.userData.ring)); if (!keep && o.visible) { hid.push(o); o.visible = false; } });
-  scene.updateMatrixWorld(true); const box = new THREE.Box3(); groups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.visible) box.expandByObject(o); }));
+  scene.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(body), bb = box.clone();
+  const bot = R.S.bottom ? new THREE.Box3() : null;   // worn() = [상의, 하의] → 하의가 있으면 마지막
+  if (bot) R.worn().slice(-1)[0].group.traverse((o) => { if (o.isMesh && o.visible) bot.expandByObject(o); });
   const W = 768, H = 1024, c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), half = Math.max(sz.x / 2 / (W / H), sz.y / 2) / 0.86;
   const cam = new THREE.OrthographicCamera(-half * W / H, half * W / H, half, -half, 0.1, 10000); cam.position.set(c.x, c.y, c.z + 1000); cam.lookAt(c);
   const bg = scene.background; scene.background = new THREE.Color(0xffffff);
@@ -26470,12 +26474,15 @@ function renderWorn() {
   const t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(rd.domElement, 0, 0);
   const d = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = 4 * (y * W + x); if (Math.min(d[k], d[k + 1], d[k + 2]) < 240) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-  rd.dispose(); rd.forceContextLoss?.(); scene.remove(L1, L2); scene.background = bg; hid.forEach((o) => { o.visible = true; });
+  rd.dispose(); rd.forceContextLoss?.(); scene.remove(L1, L2); scene.background = bg; hid.forEach((o) => { o.visible = true; }); body.visible = bodyVis; body.material.color.setHex(bodyCol);
   const out = document.createElement('canvas'); out.width = W; out.height = H; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, W, H);
   if (x1 > x0 && y1 > y0) { const s = Math.min(W * 0.86 / (x1 - x0), H * 0.8 / (y1 - y0)); o.drawImage(t, x0, y0, x1 - x0, y1 - y0, (W - (x1 - x0) * s) / 2, H * 0.1, (x1 - x0) * s, (y1 - y0) * s); }
   const kind = R.S.top && R.S.bottom ? 'outfit' : R.S.top ? 'top' : 'bottom';
   const title = [R.S.top, R.S.bottom].filter(Boolean).map((id) => (R.S.items[id] && R.S.items[id].title) || id).join(' + ');
-  return { canvas: out, kind, title };
+  let desc = 'The reference image shows the garment on a plain grey mannequin of the same body: ignore the mannequin and copy the garment exactly where it ends on the body (hem and sleeve ends)';
+  if (bot && !bot.isEmpty()) { const r = (bot.min.y - bb.min.y) / (bb.max.y - bb.min.y);   // 밑단 높이 ÷ 키
+    desc += '. The pants are ' + (r < 0.07 ? 'full-length, reaching the ankles' : r < 0.14 ? 'cropped just above the ankles' : r < 0.22 ? 'cropped at mid-calf' : r < 0.31 ? 'cropped just below the knee' : r < 0.38 ? 'knee-length shorts' : 'short shorts ending at mid-thigh') + ', not longer'; }
+  return { canvas: out, kind, title, desc };
 }
 const REGION = { top: 'the upper body garment', bottom: 'the lower body garment', dress: 'the outfit', outfit: 'the outfit' };
 const KEEP = '. Keep the person\'s real body shape, height and proportions unchanged';
@@ -26561,7 +26568,7 @@ async function wearEditor() {
   edSig = sigOf(); const blob = await toBlob(r.canvas), thumb = URL.createObjectURL(blob);
   $('#dkEdImg').src = thumb; $('#dkEdTitle').textContent = '편집기 · ' + r.title;
   await wear({ file: new File([blob], 'editor.jpg', { type: 'image/jpeg' }), label: '편집기 · ' + r.title + ' ' + new Date().toTimeString().slice(0, 8), thumb, editor: true,
-    prompt: `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims` });
+    prompt: `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims. ${r.desc}` });
   return true;
 }
 $('#dkEdUse').onclick = wearEditor;
@@ -26906,7 +26913,7 @@ async function openFit() {
   const r = renderWorn();
   if (!r) { $('#ftSt').textContent = '편집기에서 옷을 먼저 입혀 주세요'; return; }
   const b = await toBlob(r.canvas), thumb = URL.createObjectURL(b);
-  const prompt = `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims`;
+  const prompt = `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims. ${r.desc}`;
   F.now = { file: new File([b], 'after.jpg', { type: 'image/jpeg' }), label: '리폼 후 · ' + r.title, thumb, prompt };
   const o0 = ORIG[keyOf()], o = o0 && o0.file ? o0 : null;
   F.orig = o ? { file: o.file, label: '리폼 전 · ' + o.title, thumb: o.thumb, prompt } : null;
