@@ -173,7 +173,7 @@ html body.welcoming #welcome .wl-card>.wl-scroll>.wl-flow .sep,html body.welcomi
 #guide #guideBody.pp-on[data-pp="mk"]>.pp-hero .pp-tabs{margin-top:0}
 #guide #guideBody.pp-on .g-two>div>details.pp-fold,#guide #guideBody.pp-on #gCut>details.pp-fold{margin-top:4px}
 </style>
-<script id="from-main-early">/* 12/10: 메인에서 시작하기로 들어오면 편집기 시작 화면을 처음부터 숨겨요 */(function(){var m=(location.hash.match(/^#(start|sample)$/)||[])[1];try{m=m||sessionStorage.getItem('rw-from-main');sessionStorage.removeItem('rw-from-main');}catch(e){}if(m){document.documentElement.classList.add('from-main');window.__rwFromMain=m;}})();</script>
+<script id="from-main-early">/* 12/10: 메인에서 시작하기로 들어오면 편집기 시작 화면을 처음부터 숨겨요 */(function(){var m=(location.hash.match(/^#(start|sample)$/)||[])[1]||(/[?&]job=/.test(location.search)&&!/[?&]k=/.test(location.search)?'start':'');/* 12-14: ?job= 링크는 스캔 결과로 바로 */try{m=m||sessionStorage.getItem('rw-from-main');sessionStorage.removeItem('rw-from-main');}catch(e){}if(m){document.documentElement.classList.add('from-main');window.__rwFromMain=m;}})();</script>
 <style>html.from-main #rwLand{display:none!important}</style>
 </head><body>
 <div id="rwMain" style="position:fixed;inset:0;z-index:2147483000;background:#b9c9d8"></div>
