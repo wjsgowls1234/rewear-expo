@@ -26484,7 +26484,8 @@ function renderWorn() {
   const title = [R.S.top, R.S.bottom].filter(Boolean).map((id) => (R.S.items[id] && R.S.items[id].title) || id).join(' + ');
   let desc = '';
   if (bot && !bot.isEmpty()) { const r = (bot.min.y - bb.min.y) / (bb.max.y - bb.min.y);   // 밑단 높이 ÷ 키
-    desc = 'The pants are ' + (r < 0.07 ? 'full-length, reaching the ankles' : r < 0.14 ? 'cropped just above the ankles' : r < 0.22 ? 'cropped at mid-calf' : r < 0.31 ? 'cropped just below the knee' : r < 0.38 ? 'knee-length shorts' : 'short shorts ending at mid-thigh') + ', not longer'; }
+    const Hc = (bb.max.y - bb.min.y), up = Math.round(bot.min.y - bb.min.y), w = r < 0.07 ? 'full-length, reaching the ankles' : r < 0.14 ? 'cropped just above the ankles' : r < 0.22 ? 'cropped at mid-calf' : r < 0.31 ? 'cropped just below the knee' : r < 0.38 ? 'knee-length shorts' : 'short shorts ending at mid-thigh';
+    desc = r < 0.07 ? 'The pants are ' + w : `The pants are ${w}: the hem sits about ${up} cm above the floor on a ${Math.round(Hc)} cm tall person, so the ${r < 0.14 ? 'ankles are' : r < 0.31 ? 'lower legs and ankles are' : 'knees, lower legs and ankles are'} bare and clearly visible below the hem. Do not lengthen the pants to the floor`; }
   return { canvas: out, kind, title, desc };
 }
 const REGION = { top: 'the upper body garment', bottom: 'the lower body garment', dress: 'the outfit', outfit: 'the outfit' };
