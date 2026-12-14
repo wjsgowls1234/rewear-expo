@@ -15029,13 +15029,19 @@ function setMannequin(on) { VIEW.mannequin = on; manneq.visible = on; bodyMesh.v
 function surfR(th, y) { let r = profR(th, y) + 0.6; for (const e of worn()) r = Math.max(r, e.surfR(th, y)); return r; }
 let SEL = null;                                            // selected decoration {eng, i} · 포켓이면 {eng, i, pk: true} (1026)
 const decoRay = new THREE.Raycaster();
+// 12-14: 바지 다리 장식 — 가랑이 아래는 두 다리가 따로라서, 몸 가운데 축 대신 그 다리 단면 중심(legData) 둘레의 각도로 자리를 잡아요 (leg: +1 = x>0 다리, -1 = x<0 다리)
+const legAx = (sg, y) => { const S = legData().sec[sg], k = Math.max(0, Math.min(S.length - 1, Math.round(y))); return S[k]; };
+function decoAt(eng, p) {
+  if (eng.kind === 'pants' && p.y < eng.crotchY) { const leg = p.x < 0 ? -1 : 1, c = legAx(leg, p.y); return { th: Math.atan2(p.x - c.cx, p.z - c.cz), leg }; }
+  return { th: Math.atan2(p.x, p.z - czAt(p.y)), leg: 0 };
+}
 function decoSurf(e, d, size) {                           // 1026: 실제 3D 옷 겉면 → { p, n } (rig 좌표). 계산식 표면(surfR)보다 옷이 바깥에 있으면 장식이 옷 속에 묻혀, 크기·회전을 바꿔도 안 보였어요
   const objs = []; e.group.traverse((o) => o.isMesh && o.visible && o.userData.eng && objs.push(o)); if (!objs.length) return null;
   rig.updateMatrixWorld(true); const rq = rig.getWorldQuaternion(new THREE.Quaternion()), rqi = rq.clone().invert();
-  const dir = new THREE.Vector3(Math.sin(d.th), 0, Math.cos(d.th)), A = new THREE.Vector3(0, d.y, czAt(d.y));
+  const c = d.leg ? legAx(d.leg, d.y) : null, dir = new THREE.Vector3(Math.sin(d.th), 0, Math.cos(d.th)), A = c ? new THREE.Vector3(c.cx, d.y, c.cz) : new THREE.Vector3(0, d.y, czAt(d.y));
   const front = (h) => localPt(h.point).sub(A).dot(dir) > 0;    // 목 파임 같은 빈 곳을 지나 반대편(뒤판 안쪽)에 맞은 것은 빼요
   const cast = (o, v, near) => { decoRay.set(rig.localToWorld(o.clone()), v.clone().applyQuaternion(rq).normalize()); decoRay.far = 200; const hs = decoRay.intersectObjects(objs, false); return (near ? hs[0] : hs.find(front)) || null; };
-  const h0 = cast(A.clone().addScaledVector(dir, 90), dir.clone().negate()); if (!h0 || h0.distance > 85) return null;
+  const h0 = c ? cast(A, dir, true) : cast(A.clone().addScaledVector(dir, 90), dir.clone().negate()); if (!h0 || h0.distance > (c ? 40 : 85)) return null;   // 다리: 그 다리 안쪽 축에서 밖으로 쏘면 처음 맞는 곳이 그 다리 겉면
   const p = localPt(h0.point); let n = dir.clone();
   if (h0.face) { n = h0.face.normal.clone().transformDirection(h0.object.matrixWorld).applyQuaternion(rqi); if (n.dot(dir) < 0) n.negate(); n.lerp(dir, 0.35).normalize(); }
   const u = new THREE.Vector3(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u).normalize(), r = size * 0.5; let lift = 0;
@@ -15055,7 +15061,7 @@ function buildDecos() {
       if (sel) m.material.emissive = new THREE.Color(0x335533);
       decoG.add(tag(m, e, 'deco', { deco: true, index: i })); return;
     }
-    const SF = decoSurf(e, d, d.size), gap = d.type === 'button' ? 0.35 : 0.25;
+    const SF = decoSurf(e, d, d.size), gap = d.type === 'button' ? 0.35 : 0.25; if (!SF && d.leg) return;
     const p = SF ? SF.p.addScaledVector(SF.n, gap) : torsoPt(d.th, d.y, surfR(d.th, d.y) + gap), n = SF ? SF.n : new THREE.Vector3(Math.sin(d.th), 0, Math.cos(d.th));
     const m = new THREE.Mesh(new THREE.PlaneGeometry(d.size, d.size), new THREE.MeshStandardMaterial({ map: decoTex(d.type, d.c), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.position.copy(p); m.lookAt(p.clone().add(n)); m.rotateZ(((d.rot || 0) * Math.PI) / 180);
@@ -15073,7 +15079,7 @@ function pocketSelMark() {                                 // 1026: 고른 포�
 { const _bd = buildDecos; buildDecos = function () { _bd(); pocketSelMark(); }; }
 function decoGuide(e) {
   const st = [], mat = [], by = {}; for (const d of e.s.decos || []) (by[d.type] = by[d.type] || []).push(d);
-  const where = (d) => `${Math.abs(d.th) < Math.PI / 2 ? '앞' : '뒤'} 목점 아래 ${Math.round(NECK_H - d.y)}cm`;
+  const where = (d) => d.leg ? `${d.leg > 0 ? '왼' : '오른'}쪽 다리 ${Math.abs(d.th) < Math.PI / 2 ? '앞' : '뒤'} · 바닥에서 ${Math.round(d.y)}cm` : e.kind === 'pants' && typeof e.it.waistY === 'number' ? `${Math.abs(d.th) < Math.PI / 2 ? '앞' : '뒤'} 허리 아래 ${Math.max(0, Math.round(e.it.waistY - d.y))}cm` : `${Math.abs(d.th) < Math.PI / 2 ? '앞' : '뒤'} 목점 아래 ${Math.round(NECK_H - d.y)}cm`;
   for (const [t, list] of Object.entries(by)) {
     const n = list.length, c = list[0].c;
     if (t === 'bow') { st.push({ ph: '장식', t: `리본 ${n}개 달기`, d: `리본 테이프를 묶어 모양을 잡고 뒷면을 손바느질로 3~4땀 고정합니다 (${list.map(where).join(', ')}). 세탁할 때 떼려면 똑딱단추로 답니다.`, tools: '바늘, 실', min: 10 * n, lv: 1 }); mat.push({ name: '리본 테이프', size: '폭 2cm × 40cm', n, area: 80 * n, fab: fabLabel({ c, p: 'solid' }) }); }
@@ -15987,11 +15993,11 @@ function dropAt(ev, pl) {
   const eng = hit.object.userData.eng, kind = eng.hitKind(hit), p = localPt(hit.point), t = pl.deco;
   if (eng !== EDIT) { EDIT = eng; renderSwitch(); }
   if (eng.kind === 'top' && ['sleeve', 'sBand', 'sRuffle'].includes(kind)) { toast('소매에는 아직 장식을 붙일 수 없어요'); return; }
-  if (eng.kind === 'pants' && (t === 'lace' || p.y < eng.crotchY)) { toast('바지에는 허리 쪽 몸판에만 장식을 붙일 수 있어요'); return; }
+  if (eng.kind === 'pants' && t === 'lace' && p.y < eng.crotchY) { toast('레이스는 바지 허리 둘레에만 달 수 있어요'); return; }
   if (t === 'pocket') { if (eng.kind !== 'top') { toast('포켓은 상의 몸판에 붙여요'); return; } const lb = eng.addPocket(p); SEL = { eng, i: eng.s.pockets.length - 1, pk: true }; TAB = 'sketch'; commit(lb); return; }
   eng.s.decos = eng.s.decos || [];
   if (t === 'lace') { const ring = eng.kind === 'top' ? 'top' : ['t1', 't2'].includes(kind) ? kind : 'skirt'; eng.s.decos.push({ type: 'lace', ring, c: DECO.lace.c }); SEL = { eng, i: eng.s.decos.length - 1 }; commit('레이스 트림 달기'); return; }
-  const th = Math.atan2(p.x, p.z - czAt(p.y)); eng.s.decos.push({ type: t, th, y: p.y, size: DECO[t].size, rot: 0, c: DECO[t].c }); SEL = { eng, i: eng.s.decos.length - 1 };
+  const { th, leg } = decoAt(eng, p); eng.s.decos.push({ type: t, th, y: p.y, ...(leg ? { leg } : {}), size: DECO[t].size, rot: 0, c: DECO[t].c }); SEL = { eng, i: eng.s.decos.length - 1 };
   TAB = 'sketch'; commit(`${DECO[t].n} 붙이기`);
 }
 wrap.addEventListener('pointerdown', (ev) => {
@@ -16005,7 +16011,8 @@ wrap.addEventListener('pointerdown', (ev) => {
 renderer.domElement.addEventListener('pointermove', (ev) => {
   if (!decoDrag) return; const d = decoDrag.pk ? (decoDrag.eng.s.pockets || [])[decoDrag.i] : decoDrag.eng.s.decos[decoDrag.i]; if (!d || d.type === 'lace') return;
   if (Math.hypot(ev.clientX - decoDrag.x0, ev.clientY - decoDrag.y0) > 4) decoDrag.moved = true; if (!decoDrag.moved) return;
-  setNDC(ev); const hit = ray.intersectObjects(garmentObjs().filter((o) => o.userData.kind !== 'pocket'), false)[0]; if (!hit) return; const p = localPt(hit.point); d.th = Math.atan2(p.x, p.z - czAt(p.y));
+  setNDC(ev); const hit = ray.intersectObjects(garmentObjs().filter((o) => o.userData.kind !== 'pocket'), false)[0]; if (!hit) return; const p = localPt(hit.point);
+  if (decoDrag.pk) d.th = Math.atan2(p.x, p.z - czAt(p.y)); else { const a = decoAt(decoDrag.eng, p); d.th = a.th; if (a.leg) d.leg = a.leg; else delete d.leg; }
   if (decoDrag.pk) { d.y = clamp(p.y + d.h / 2, decoDrag.eng.s.hem + d.h + 1, AY + 4); live(); } else { d.y = p.y; buildDecos(); }
 });
 renderer.domElement.addEventListener('pointerup', (ev) => {
