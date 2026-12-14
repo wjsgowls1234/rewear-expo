@@ -14030,7 +14030,7 @@ const VIEW = { seams: true, handles: true, body: true, scan: false, spin: false 
 const ENG = {}; for (const [id, it] of Object.entries(D.items)) ENG[id] = mkEngine(id, it);
 const DEF = {}; for (const [id, e] of Object.entries(ENG)) DEF[id] = e.defaults();
 const firstTop = D.items.tee_video ? 'tee_video' : Object.keys(D.items).find((i) => D.items[i].kind === 'top') || null;   // pipeline builds name the scan 'scan_<garment>'
-const S0 = { top: firstTop, bottom: Object.keys(D.items).find((i) => D.items[i].mesh && D.items[i].kind === 'pants') || (firstTop ? null : Object.keys(D.items)[0] || null), tuck: true, items: clone(DEF) };
+const S0 = { top: firstTop, bottom: Object.keys(D.items).find((i) => D.items[i].mesh && D.items[i].kind === 'pants') || (firstTop ? null : Object.keys(D.items)[0] || null), tuck: D.wear && D.wear.auto ? !!D.wear.tuck : true, items: clone(DEF) };   // 12-14: 스캔 3D 단계가 판정한 넣어/빼 입기로 시작 (auto 없는 예전 데이터는 넣어 입기)
 let S = clone(S0), EDIT = ENG[S.top], MODE = 'view', TAB = 'cut', FINE = 'cut', PAINT = { c: '#f4f1ea', p: 'solid', m: '' };   // m: fabric type for the physics ('' = keep / infer)
 const worn = () => [S.top && ENG[S.top], S.bottom && ENG[S.bottom]].filter(Boolean);
 function ctxFor(e) {
