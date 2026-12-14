@@ -28465,14 +28465,14 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
    테이블 위로 실제 cm 크기의 선을 비춰요. 이 화면(조종 화면)에서 모드 · 옷 · 위치를 고르고, 프로젝터 창에서 4모서리를 맞춰 보정해요.
    - 헌 옷 위에: 재단선 보기(카메라 AR)와 같은 값 — 옷 앞모습 외곽(흰 선) · 자를 선(빨강) · 잘려 나갈 곳(흐린 빨강). 펼친 옷을 흰 외곽선에 맞춰 놓아요
    - 새 원단 위에: '고친 패턴' 조각(외곽 · 자를 선 · 새 박음선)을 1:1로. 조각을 골라 옮기기 · 90° 돌리기 · 뒤집기
-   - 보정: 테이블에 놓은 A4 종이(크기 바꿀 수 있어요) 네 모서리에 프로젝터 창의 네 점을 끌어 맞춰요 → 투영 변환(호모그래피)으로 찌그러짐 · 크기를 같이 잡아요
-   - 좌표: 테이블 mm (보정 사각형 왼쪽 위가 0,0). 설정은 이 브라우저에 저장돼요
+   - 작업대(기본 120×90cm)가 미리보기 틀이에요. 보정: 작업대 실제 네 모서리에 프로젝터 창의 네 점을 끌어 맞춰요 → 투영 변환(호모그래피)으로 찌그러짐 · 크기를 같이 잡아요
+   - 좌표: 작업대 mm (작업대 왼쪽 위가 0,0). 설정은 이 브라우저에 저장돼요
    ===================================================================================================== */
 (() => {
   if (window.__projector) return;
   const RW = () => window.__rewear, LS = 'rewear.projector.v1';
-  const st = Object.assign({ calW: 210, calH: 297, cal: null, mode: 'cut', stretch: 1.15, off: { x: 60, y: 60 }, pcs: {}, lw: 3, hide: {}, labels: true }, (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })());
-  const save = () => { try { localStorage.setItem(LS, JSON.stringify({ calW: st.calW, calH: st.calH, cal: st.cal, mode: st.mode, stretch: st.stretch, off: st.off, pcs: st.pcs, lw: st.lw, hide: st.hide, labels: st.labels })); } catch { /* 저장 안 됨 */ } };
+  const st = Object.assign({ tabW: 1200, tabH: 900, cal: null, mode: 'cut', stretch: 1.15, off: { x: 60, y: 60 }, pcs: {}, lw: 3, hide: {}, labels: true }, (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })());
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify({ tabW: st.tabW, tabH: st.tabH, cal: st.cal, mode: st.mode, stretch: st.stretch, off: st.off, pcs: st.pcs, lw: st.lw, hide: st.hide, labels: st.labels })); } catch { /* 저장 안 됨 */ } };
   let win = null, pcv = null, engs = [], gi = 0, calib = false, sel = null, drag = null, cache = null;
   const COL = { out: '#e9f3ff', cut: '#ff4a2e', rem: 'rgba(255,74,46,.28)', seam: '#3d8bff', grid: '#7fd0ff', txt: '#e9f3ff' };
 
@@ -28483,11 +28483,11 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     return M.map((r, i) => r[n] / r[i]); }
   function homog(src, dst) { const A = [], b = []; for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); } return [...solve(A, b), 1]; }
   const mapH = (H, x, y) => { const w = H[6] * x + H[7] * y + H[8]; return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w]; };
-  const calSrc = () => [[0, 0], [st.calW, 0], [st.calW, st.calH], [0, st.calH]];
+  const calSrc = () => [[0, 0], [st.tabW, 0], [st.tabW, st.tabH], [0, st.tabH]];   // 보정 기준 = 작업대 네 모서리 (따로 놓을 물건 없음)
   function calDst() {
     if (st.cal && st.cal.length === 4) return st.cal;
-    const w = pcv ? pcv.width : 1280, h = pcv ? pcv.height : 800, s = Math.min(w * 0.8 / st.calW, h * 0.8 / st.calH);
-    const x0 = (w - st.calW * s) / 2, y0 = (h - st.calH * s) / 2; return [[x0, y0], [x0 + st.calW * s, y0], [x0 + st.calW * s, y0 + st.calH * s], [x0, y0 + st.calH * s]];
+    const w = pcv ? pcv.width : 1280, h = pcv ? pcv.height : 800, s = Math.min(w * 0.95 / st.tabW, h * 0.95 / st.tabH), tx = (w - st.tabW * s) / 2, ty = (h - st.tabH * s) / 2;   // 처음엔 작업대가 창에 꽉 차게
+    return calSrc().map(([x, y]) => [tx + x * s, ty + y * s]);
   }
 
   /* ---------- 그릴 것 (테이블 mm) ---------- */
@@ -28539,9 +28539,11 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const poly = (pts) => { c.beginPath(); pts.forEach((p, i) => { const [x, y] = tf(p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); };
     if (opt.cal) {   // 보정 사각형 + 10cm 격자
       c.strokeStyle = COL.grid; c.lineWidth = 1; c.globalAlpha = 0.55;
-      for (let x = 0; x <= st.calW + 0.1; x += 100) { poly([[x, 0], [x, st.calH]]); c.stroke(); }
-      for (let y = 0; y <= st.calH + 0.1; y += 100) { poly([[0, y], [st.calW, y]]); c.stroke(); }
-      c.globalAlpha = 1; c.lineWidth = 3; poly([...calSrc(), [0, 0]]); c.stroke();
+      for (let x = 0; x <= st.tabW + 0.1; x += 100) { poly([[x, 0], [x, st.tabH]]); c.stroke(); }
+      for (let y = 0; y <= st.tabH + 0.1; y += 100) { poly([[0, y], [st.tabW, y]]); c.stroke(); }
+      c.globalAlpha = 1; c.lineWidth = 3; c.strokeStyle = '#ffd75a'; const P4 = calSrc(); poly([...P4, P4[0]]); c.stroke(); c.strokeStyle = COL.grid;
+    }
+    if (opt.table) { c.globalAlpha = 0.8; c.strokeStyle = COL.grid; c.lineWidth = 2; poly([[0, 0], [st.tabW, 0], [st.tabW, st.tabH], [0, st.tabH], [0, 0]]); c.stroke(); c.globalAlpha = 1;
     }
     for (const f of C.fills) { poly(f.pts); c.closePath(); c.fillStyle = f.id && f.id === sel ? 'rgba(255,74,46,.45)' : COL.rem; c.fill(); }
     for (const L of C.lines) { poly(L.pts); c.strokeStyle = COL[L.kind]; c.lineWidth = st.lw * (L.kind === 'out' ? 0.8 : 1.2) * (L.id && L.id === sel ? 1.8 : 1); c.setLineDash(L.kind === 'cut' && st.mode === 'cut' ? [] : L.kind === 'seam' ? [10, 7] : []); c.stroke(); }
@@ -28553,14 +28555,14 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   function redraw() {
     if (win && !win.closed && pcv) {
       const w = (pcv.width = win.innerWidth), h = (pcv.height = win.innerHeight), D = calDst(), H = homog(calSrc(), D);
-      paint(pcv.getContext('2d'), w, h, ([x, y]) => mapH(H, x, y), { bg: '#000', cal: calib, corners: D, font: 22, msg: true });
+      paint(pcv.getContext('2d'), w, h, ([x, y]) => mapH(H, x, y), { bg: '#000', cal: calib, table: calib, corners: D, font: 22, msg: true });
     }
     const pv = document.getElementById('pjPv'); if (!pv) return;
     const r = pv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); pv.width = Math.round(r.width * dpr); pv.height = Math.round(r.height * dpr);
-    const Cc = cache || (cache = content()), bx = [0, 0, st.calW, st.calH];   // 미리보기: 보정 사각형 + 그린 것 전체가 들어오게
+    const Cc = cache || (cache = content()), bx = [0, 0, st.tabW, st.tabH];   // 미리보기: 작업대 + 그린 것 전체가 들어오게
     for (const L of [...Cc.lines, ...Cc.fills]) for (const [x, y] of L.pts) { bx[0] = Math.min(bx[0], x); bx[1] = Math.min(bx[1], y); bx[2] = Math.max(bx[2], x); bx[3] = Math.max(bx[3], y); }
     const bw = bx[2] - bx[0] + 80, bh = bx[3] - bx[1] + 80, s = Math.min(r.width / bw, r.height / bh) * dpr, ox = (pv.width - (bx[2] - bx[0]) * s) / 2 - bx[0] * s, oy = (pv.height - (bx[3] - bx[1]) * s) / 2 - bx[1] * s;
-    PV = { s, ox, oy, dpr }; paint(pv.getContext('2d'), pv.width, pv.height, ([x, y]) => [ox + x * s, oy + y * s], { bg: '#10151f', cal: true, corners: [], font: 11 * dpr, msg: true });
+    PV = { s, ox, oy, dpr }; paint(pv.getContext('2d'), pv.width, pv.height, ([x, y]) => [ox + x * s, oy + y * s], { bg: '#10151f', cal: calib, table: true, corners: [], font: 11 * dpr, msg: true });
   }
   let PV = null;
   const refresh = () => { cache = null; redraw(); renderSide(); };
@@ -28604,9 +28606,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
  <div class="box"><h4>무엇을 비출까요</h4><div class="row"><button data-m="cut">헌 옷 위에 자를 선</button><button data-m="pat">새 원단 위에 패턴</button></div><div class="row" id="pjG"></div></div>
  <div class="box" id="pjAdj"></div>
  <div class="box"><h4>보정 (설치할 때 한 번)</h4>
-  <div class="row">기준 종이 <input type="number" id="pjW" min="100" step="1"> × <input type="number" id="pjH" min="100" step="1"> mm <span class="note">(A4 = 210 × 297)</span></div>
+  <div class="row">작업대 <input type="number" id="pjTW" min="300" step="10"> × <input type="number" id="pjTH" min="300" step="10"> mm</div>
   <div class="row"><button id="pjCal">보정하기</button><button id="pjCal0">처음 값으로</button></div>
-  <p class="note">프로젝터는 테이블 위에 그림이 얼마나 크게 비치는지 몰라서, 크기를 아는 물건 하나로 한 번 알려 줘야 해요. 1. 프로젝터 창을 프로젝터 화면으로 옮기고 '전체 화면'을 눌러요. 2. 테이블에 A4 종이 한 장을 세로로 놓아요. 3. '보정하기'를 누르면 노란 점 네 개가 비쳐요. 마우스로 노란 점을 종이의 네 모서리에 끌어 맞춰요(왼쪽 위부터 시계 방향). 끝이에요. 프로젝터와 테이블을 안 움직이면 다시 할 필요 없어요.</p></div>
+  <p class="note">프로젝터는 작업대 위에 그림이 얼마나 크게 비치는지 몰라서, 한 번만 알려 줘야 해요. 1. 프로젝터 창을 프로젝터 화면으로 옮기고 '전체 화면'을 눌러요. 2. 위에 작업대 가로 × 세로를 줄자로 재서 넣어요. 3. '보정하기'를 누르면 노란 점 네 개가 비쳐요. 마우스로 노란 점을 작업대의 네 모서리에 끌어 맞춰요(왼쪽 위부터 시계 방향). 프로젝터와 작업대를 안 움직이면 다시 할 필요 없어요.</p></div>
  <div class="box"><h4>선 굵기</h4><input type="range" id="pjLw" min="1" max="8" step="0.5"></div>
 </div></div>`;
   const $ = (q) => C.querySelector(q);
@@ -28615,7 +28617,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     $('#pjG').innerHTML = engs.map((e, i) => `<button data-g="${i}" class="${i === gi ? 'on' : ''}">${(e.it && (e.it.title || e.it.name)) || (e.kind === 'pants' ? '바지' : '상의')}</button>`).join('');
     $('#pjG').querySelectorAll('button').forEach((b) => (b.onclick = () => { gi = +b.dataset.g; sel = null; refresh(); }));
     $('#pjCal').classList.toggle('on', calib); $('#pjCal').textContent = calib ? '보정 끝내기' : '보정하기';
-    $('#pjW').value = st.calW; $('#pjH').value = st.calH; $('#pjLw').value = st.lw;
+    $('#pjTW').value = st.tabW; $('#pjTH').value = st.tabH; $('#pjLw').value = st.lw;
     let h = '';
     if (st.mode === 'cut') h = `<h4>옷 맞추기</h4><label class="note">가로 늘이기 <b>${Math.round(st.stretch * 100)}%</b> (펼친 옷은 입은 모습보다 넓어요)<input type="range" id="pjSt" min="90" max="160" step="1" value="${Math.round(st.stretch * 100)}" style="width:100%"></label><p class="note">왼쪽 화면을 끌면 선 전체가 움직여요. 펼친 옷 외곽을 흰 선에 맞추고, 빨간 선을 따라 잘라요.</p>`;
     else h = `<h4>조각 배치</h4><p class="note">왼쪽 화면에서 조각을 눌러 고르고 끌어서 옮겨요. 빈 곳을 끌면 전체가 움직여요.</p><div class="row"><button id="pjR">90° 돌리기</button><button id="pjF">뒤집기</button><button id="pj0">원래 자리</button></div><h4>보일 조각</h4><div class="row"><button id="pjAll">모두 켜기</button><button id="pjNone">모두 끄기</button><label class="note"><input type="checkbox" id="pjLab" ${st.labels ? 'checked' : ''}> 조각 이름</label></div><div class="row">${((cache || (cache = content())).pieces || []).map((id) => `<label class="note"><input type="checkbox" data-pc="${id}" ${st.hide[id] ? '' : 'checked'}> ${id.split(':')[1]}</label>`).join('')}</div><p class="note">${sel ? '고른 조각: ' + sel.split(':')[1] : '고른 조각 없음'} · 흰 선 = 조각 외곽 · 빨간 선 = 자르기 · 파란 점선 = 새 박음선 · 흐린 빨강 = 잘려 나가는 천</p>`;
@@ -28635,8 +28637,8 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   $('#pjWin').onclick = openWin; $('#pjX').onclick = close;
   $('#pjCal').onclick = () => { calib = !calib; if (calib && !st.cal) st.cal = calDst().map((p) => [...p]); renderSide(); redraw(); };
   $('#pjCal0').onclick = () => { st.cal = null; save(); redraw(); };
-  $('#pjW').onchange = () => { st.calW = Math.max(100, +$('#pjW').value || 210); save(); redraw(); };
-  $('#pjH').onchange = () => { st.calH = Math.max(100, +$('#pjH').value || 297); save(); redraw(); };
+  $('#pjTW').onchange = () => { st.tabW = Math.max(300, +$('#pjTW').value || 1200); st.cal = null; save(); refresh(); };
+  $('#pjTH').onchange = () => { st.tabH = Math.max(300, +$('#pjTH').value || 900); st.cal = null; save(); refresh(); };
   $('#pjLw').oninput = () => { st.lw = +$('#pjLw').value; save(); redraw(); };
   const pv = $('#pjPv'), toMM = (ev) => { const r = pv.getBoundingClientRect(); return [((ev.clientX - r.left) * PV.dpr - PV.ox) / PV.s, ((ev.clientY - r.top) * PV.dpr - PV.oy) / PV.s]; };
   function hit(p) {   // 누른 곳이 들어 있는 조각 (외곽 상자 기준, 작은 것 먼저)
