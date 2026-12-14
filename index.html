@@ -18836,6 +18836,8 @@ async function pollJob() {
   if (SC.job.state === 'running') setTimeout(pollJob, 3000); else if (SC.job.state === 'done') toast('스캔이 끝났어요. 옷장에서 새 편집기를 열 수 있어요');
 }
 { // resume a scan that was running when the page was closed
+  const qJob = new URLSearchParams(location.search).get('job');   // 12-14: ?job=<스캔 번호> → 그 스캔 결과를 다시 받아 열어요 (서버에서 다시 만든 결과 반영 · 다른 브라우저에서 열기)
+  if (qJob && !new URLSearchParams(location.search).get('k')) { saveScanPrefs({ lastJob: qJob, lastOpened: null }); history.replaceState(null, '', location.pathname); }
   let last = null; try { last = JSON.parse(localStorage.getItem(SCANKEY) || '{}').lastJob; } catch { /* storage unavailable */ }
   if (last && scanServer()) fetch(api('/api/job/' + last)).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.state === 'running') { SC.job = j; pollJob(); } else if (j && j.state === 'done' && JSON.parse(localStorage.getItem(SCANKEY) || '{}').lastOpened !== last) { SC.job = j; SC.mode = 'body'; openScan(); } }).catch(() => {});   // 12-13: 끝났는데 아직 안 열어 본 스캔 → 결과 화면('내 몸 아바타 보기')을 다시 보여 줘요
 }
