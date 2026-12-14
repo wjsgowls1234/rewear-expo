@@ -28514,7 +28514,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       for (let j = 0; j < M.qh; j++) { let s = -1; for (let i = 0; i <= M.qw; i++) { const on = i < M.qw && M.R[j * M.qw + i]; if (on && s < 0) s = i; if (!on && s >= 0) {   // 잘려 나갈 칸을 가로 줄 단위로
         const a = cell(s - 0.5, j - 0.5), b = cell(i - 0.5, j + 0.5); C.fills.push({ kind: 'rem', pts: [a, [b[0], a[1]], b, [a[0], b[1]]] }); s = -1; } } }
       for (const L of M.cuts) C.lines.push({ kind: 'cut', pts: L.map(([x, y]) => [X(x), Y(y)]) });
-      C.texts.push({ p: [st.off.x, st.off.y - 14], t: `${P.title} · 흰 선에 펼친 옷을 맞춰 놓아요 · 빨간 선을 따라 잘라요` });
+      C.texts.push({ p: [st.off.x + M.qw * M.RES * 500 * k, st.off.y - 14], t: `${P.title} · 흰 선에 펼친 옷을 맞춰 놓아요 · 빨간 선을 따라 잘라요` });
       return C;
     }
     const core = e.core, kind = e.kind === 'pants' ? 'pants' : 'top', pd = core && core.patData ? core.patData(kind) : null;
@@ -28556,7 +28556,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     }
     const pv = document.getElementById('pjPv'); if (!pv) return;
     const r = pv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); pv.width = Math.round(r.width * dpr); pv.height = Math.round(r.height * dpr);
-    const s = Math.min(r.width / (st.calW + 120), r.height / (st.calH + 120)) * dpr, ox = (pv.width - st.calW * s) / 2, oy = (pv.height - st.calH * s) / 2;
+    const Cc = cache || (cache = content()), bx = [0, 0, st.calW, st.calH];   // 미리보기: 보정 사각형 + 그린 것 전체가 들어오게
+    for (const L of [...Cc.lines, ...Cc.fills]) for (const [x, y] of L.pts) { bx[0] = Math.min(bx[0], x); bx[1] = Math.min(bx[1], y); bx[2] = Math.max(bx[2], x); bx[3] = Math.max(bx[3], y); }
+    const bw = bx[2] - bx[0] + 80, bh = bx[3] - bx[1] + 80, s = Math.min(r.width / bw, r.height / bh) * dpr, ox = (pv.width - (bx[2] - bx[0]) * s) / 2 - bx[0] * s, oy = (pv.height - (bx[3] - bx[1]) * s) / 2 - bx[1] * s;
     PV = { s, ox, oy, dpr }; paint(pv.getContext('2d'), pv.width, pv.height, ([x, y]) => [ox + x * s, oy + y * s], { bg: '#10151f', cal: true, corners: [], font: 11 * dpr, msg: true });
   }
   let PV = null;
