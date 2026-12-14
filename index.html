@@ -28465,13 +28465,13 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
    테이블 위로 실제 cm 크기의 선을 비춰요. 이 화면(조종 화면)에서 모드 · 옷 · 위치를 고르고, 프로젝터 창에서 4모서리를 맞춰 보정해요.
    - 헌 옷 위에: 재단선 보기(카메라 AR)와 같은 값 — 옷 앞모습 외곽(흰 선) · 자를 선(빨강) · 잘려 나갈 곳(흐린 빨강). 펼친 옷을 흰 외곽선에 맞춰 놓아요
    - 새 원단 위에: '고친 패턴' 조각(외곽 · 자를 선 · 새 박음선)을 1:1로. 조각을 골라 옮기기 · 90° 돌리기 · 뒤집기
-   - 보정: 테이블에 붙인 사각형(기본 60×80cm) 네 모서리에 프로젝터 창의 네 점을 끌어 맞춰요 → 투영 변환(호모그래피)으로 찌그러짐 · 크기를 같이 잡아요
+   - 보정: 테이블에 놓은 A4 종이(크기 바꿀 수 있어요) 네 모서리에 프로젝터 창의 네 점을 끌어 맞춰요 → 투영 변환(호모그래피)으로 찌그러짐 · 크기를 같이 잡아요
    - 좌표: 테이블 mm (보정 사각형 왼쪽 위가 0,0). 설정은 이 브라우저에 저장돼요
    ===================================================================================================== */
 (() => {
   if (window.__projector) return;
   const RW = () => window.__rewear, LS = 'rewear.projector.v1';
-  const st = Object.assign({ calW: 600, calH: 800, cal: null, mode: 'cut', stretch: 1.15, off: { x: 60, y: 60 }, pcs: {}, lw: 3, hide: {}, labels: true }, (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })());
+  const st = Object.assign({ calW: 210, calH: 297, cal: null, mode: 'cut', stretch: 1.15, off: { x: 60, y: 60 }, pcs: {}, lw: 3, hide: {}, labels: true }, (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })());
   const save = () => { try { localStorage.setItem(LS, JSON.stringify({ calW: st.calW, calH: st.calH, cal: st.cal, mode: st.mode, stretch: st.stretch, off: st.off, pcs: st.pcs, lw: st.lw, hide: st.hide, labels: st.labels })); } catch { /* 저장 안 됨 */ } };
   let win = null, pcv = null, engs = [], gi = 0, calib = false, sel = null, drag = null, cache = null;
   const COL = { out: '#e9f3ff', cut: '#ff4a2e', rem: 'rgba(255,74,46,.28)', seam: '#3d8bff', grid: '#7fd0ff', txt: '#e9f3ff' };
@@ -28604,9 +28604,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
  <div class="box"><h4>무엇을 비출까요</h4><div class="row"><button data-m="cut">헌 옷 위에 자를 선</button><button data-m="pat">새 원단 위에 패턴</button></div><div class="row" id="pjG"></div></div>
  <div class="box" id="pjAdj"></div>
  <div class="box"><h4>보정 (설치할 때 한 번)</h4>
-  <div class="row">테이블에 붙인 사각형 <input type="number" id="pjW" min="100" step="10"> × <input type="number" id="pjH" min="100" step="10"> mm</div>
+  <div class="row">기준 종이 <input type="number" id="pjW" min="100" step="1"> × <input type="number" id="pjH" min="100" step="1"> mm <span class="note">(A4 = 210 × 297)</span></div>
   <div class="row"><button id="pjCal">보정하기</button><button id="pjCal0">처음 값으로</button></div>
-  <p class="note">1. 프로젝터 창을 프로젝터 화면으로 옮기고 '전체 화면'을 눌러요. 2. '보정하기'를 누르면 테이블에 격자와 노란 점 네 개가 비쳐요. 3. 마우스를 프로젝터 화면으로 옮겨 노란 점을 테이프 사각형의 네 모서리에 끌어 맞춰요(왼쪽 위부터 시계 방향). 4. 격자 한 칸이 자로 10cm인지 확인해요.</p></div>
+  <p class="note">프로젝터는 테이블 위에 그림이 얼마나 크게 비치는지 몰라서, 크기를 아는 물건 하나로 한 번 알려 줘야 해요. 1. 프로젝터 창을 프로젝터 화면으로 옮기고 '전체 화면'을 눌러요. 2. 테이블에 A4 종이 한 장을 세로로 놓아요. 3. '보정하기'를 누르면 노란 점 네 개가 비쳐요. 마우스로 노란 점을 종이의 네 모서리에 끌어 맞춰요(왼쪽 위부터 시계 방향). 끝이에요. 프로젝터와 테이블을 안 움직이면 다시 할 필요 없어요.</p></div>
  <div class="box"><h4>선 굵기</h4><input type="range" id="pjLw" min="1" max="8" step="0.5"></div>
 </div></div>`;
   const $ = (q) => C.querySelector(q);
@@ -28635,8 +28635,8 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   $('#pjWin').onclick = openWin; $('#pjX').onclick = close;
   $('#pjCal').onclick = () => { calib = !calib; if (calib && !st.cal) st.cal = calDst().map((p) => [...p]); renderSide(); redraw(); };
   $('#pjCal0').onclick = () => { st.cal = null; save(); redraw(); };
-  $('#pjW').onchange = () => { st.calW = Math.max(100, +$('#pjW').value || 600); save(); redraw(); };
-  $('#pjH').onchange = () => { st.calH = Math.max(100, +$('#pjH').value || 800); save(); redraw(); };
+  $('#pjW').onchange = () => { st.calW = Math.max(100, +$('#pjW').value || 210); save(); redraw(); };
+  $('#pjH').onchange = () => { st.calH = Math.max(100, +$('#pjH').value || 297); save(); redraw(); };
   $('#pjLw').oninput = () => { st.lw = +$('#pjLw').value; save(); redraw(); };
   const pv = $('#pjPv'), toMM = (ev) => { const r = pv.getBoundingClientRect(); return [((ev.clientX - r.left) * PV.dpr - PV.ox) / PV.s, ((ev.clientY - r.top) * PV.dpr - PV.oy) / PV.s]; };
   function hit(p) {   // 누른 곳이 들어 있는 조각 (외곽 상자 기준, 작은 것 먼저)
