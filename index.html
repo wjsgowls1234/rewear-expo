@@ -20452,34 +20452,43 @@ function buildItem3D() {
   } else { const g = new THREE.TorusGeometry(5.5, 1.8, 24, 160), P = g.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const a = Math.atan2(v.y, v.x), k = 1 + 0.22 * Math.sin(a * 18); const c = new THREE.Vector3(Math.cos(a) * 5.5, Math.sin(a) * 5.5, 0); v.sub(c).multiplyScalar(k).add(c); P.setXYZ(i, v.x, v.y, v.z); }
     g.computeVertexNormals(); add(uvScale(g, 3, 3)).scale.setScalar(1.6); }
-  if (UNP.sim) G.visible = false;   // 원단화 장면을 보는 동안은 숨겨요
   scene.add(G); UPC.g = G;
 }
 function setUpcycle(on) {
   if (on === UPC_ON) { if (on) buildItem3D(); return; }
   UPC_ON = on; if (typeof SIM !== 'undefined' && SIM.on) setDrape(false);
   for (const e of worn()) e.setVisible(!on); bodyMesh.visible = !on && VIEW.body; handlesG.visible = !on; if (typeof decoG !== 'undefined') decoG.visible = !on; if (typeof manneq !== 'undefined' && on) manneq.visible = false;
-  if (!on && UNP.sim) unpickShow(false);
   if (on) { buildItem3D(); camPreset(25, 150, 100); controls.autoRotate = true; controls.autoRotateSpeed = 1.2; } else { if (UPC.g) { scene.remove(UPC.g); UPC.g = null; } controls.autoRotate = VIEW.spin; camPreset(20); rebuildAll(); }
   $('#simbar').hidden = on;
 }
 
-// ---------------- 12-16 원단화: 스캔한 3D 옷을 바닥에 눕혀 납작하게 누른 모양 → 그 앞판·뒤판(두 겹)이 소품 재료 ----------------
+// ---------------- 12-16 원단화: 스캔한 3D 옷을 바닥에 눕혀 납작하게 누른 모양(또는 재단선 보기에서 찍은 바닥에 펼친 사진) → 소품 재료 판 ----------------
 //   높이 2cm마다 단면 둘레(볼록 껍질)를 재고, 단면 둘레를 반으로 접은 폭으로 펴요: 앞쪽 반은 위 겹, 뒤쪽 반은 아래 겹.
 //   바지는 가랑이 아래에서 다리마다, 위에서는 몸통 하나로 재고(가랑이 아래 8cm에서 이어 붙임), 상의 소매는 몸판 옆선을 따라 밀려나요.
-const UNP = { by: {}, sim: null, photo: {} };   // photo: AR에서 저장한 바닥에 눕힌 사진 (있으면 그 모양 · cm가 우선)
+const UNP = { by: {}, photo: {} };   // photo: AR에서 저장한 바닥에 눕힌 사진 (있으면 그 모양 · cm가 우선)
 function unpickOf(e) { const r = UNP.by[e.id]; if (!r && e.ready) unpickRun(e); return r && r.pieces ? r : null; }
 const hullPerim = (Q) => { if (Q.length < 3) return 0; const H = hull2(Q); let s = 0; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length]; s += Math.hypot(a[0] - b[0], a[1] - b[1]); } return s; };   // 단면 둘레 (볼록 껍질)
 // 눕힌 사진은 새로고침해도 남게 브라우저에 (옷마다 한 장 · 원단 지도는 0/1 문자열)
 const FLAT_LS = 'rewear.flat.v1.';
-function unpFlatSave(id, r) { try { localStorage.setItem(FLAT_LS + id, JSON.stringify({ W: r.W, H: r.H, g: Array.from(r.grid).join(''), img: r.img })); } catch (err) { console.warn('[원단화] 사진 저장 못 함', err); } }
-function unpFlatLoad(id) { try { const o = JSON.parse(localStorage.getItem(FLAT_LS + id) || 'null'); return o && o.g ? { W: o.W, H: o.H, grid: Uint8Array.from(o.g, (c) => +c), img: o.img } : null; } catch { return null; } }
+function unpFlatSave(id, r) { try { localStorage.setItem(FLAT_LS + id, JSON.stringify({ W: r.W, H: r.H, g: Array.from(r.grid).join('') })); } catch (err) { console.warn('[원단화] 사진 저장 못 함', err); } }
+function unpFlatLoad(id) { try { const o = JSON.parse(localStorage.getItem(FLAT_LS + id) || 'null'); return o && o.g ? { W: o.W, H: o.H, grid: Uint8Array.from(o.g, (c) => +c) } : null; } catch { return null; } }
 function photoPieces(ph, pants) {   // 사진 한 장 = 위 겹(앞판) · 아래 겹(뒤판)은 같은 모양. 바지는 옷 칸 가운데에서 좌우로 나눠요
   const { W, H, grid } = ph, cut = (x0, x1) => { const w = x1 - x0, g = new Uint8Array(w * H); let area = 0; for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) area += g[y * w + x] = grid[y * W + x0 + x]; return { W: w, H, x0, top: 0, grid: g, area, rect: maxRect(g, w, H) }; };
   let sx = 0, n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y * W + x]) { sx += x; n++; } const mid = Math.round(n ? sx / n : W / 2);
   const parts = pants ? [['오른쪽', 0, mid], ['왼쪽', mid, W]] : [['', 0, W]];
   return parts.flatMap(([side, a, b]) => [['앞판', 1], ['뒤판', -1]].map(([nm, lay]) => ({ name: (side ? side + ' ' : '') + nm, lay, ...cut(a, b) })));
 }
+// 바지 다리 판: 안솔기(와 밑위)만 뜯으면 앞판과 뒤판이 옆선으로 붙은 채 한 장으로 펴져요 → 폭이 다리 둘레만큼 (영상의 청바지 가방처럼 긴 천을 얻는 방법)
+//   높이(1cm 줄)마다 앞판 폭과 뒤판 폭을 옆선에서 이어 붙여요: 옆선이 곧은 세로줄, 그 양쪽으로 뒤판 · 앞판
+function legOpen(name, Fp, Bp, outerLeft) {
+  const t0 = Math.min(Fp.top, Bp.top), H = Math.max(Fp.top + Fp.H, Bp.top + Bp.H) - t0;
+  const span = (q, y) => { const r = y + t0 - q.top; if (r < 0 || r >= q.H) return 0; let a = -1, b = -1; for (let x = 0; x < q.W; x++) if (q.grid[r * q.W + x]) { if (a < 0) a = x; b = x; } return a < 0 ? 0 : b - a + 1; };
+  const nf = [], nb = []; for (let y = 0; y < H; y++) { nf.push(span(Fp, y)); nb.push(span(Bp, y)); }
+  const L = outerLeft ? nb : nf, R = outerLeft ? nf : nb, S = Math.max(...L), W = S + Math.max(...R), grid = new Uint8Array(W * H); let area = 0;
+  for (let y = 0; y < H; y++) for (let x = S - L[y]; x < S + R[y]; x++) { grid[y * W + x] = 1; area++; }
+  return { name, W, H, grid, area, rect: maxRect(grid, W, H) };
+}
+const legsOpen = (P) => { const f = (nm) => P.find((q) => q.name === nm); return [['오른쪽', true], ['왼쪽', false]].map(([sd, ol]) => f(sd + ' 앞판') && f(sd + ' 뒤판') ? legOpen(`${sd} 다리 (안솔기 뜯어 편 판)`, f(sd + ' 앞판'), f(sd + ' 뒤판'), ol) : null).filter(Boolean); };
 async function unpickRun(e) {
   if (UNP.by[e.id]) return; const kind = e.kind === 'pants' ? 'pants' : 'top', src = e.core.flatSrc(kind); if (!src) return;
   const rec = (UNP.by[e.id] = { busy: true, pieces: null, kind, src }); await new Promise((r) => setTimeout(r, 0));
@@ -20527,50 +20536,11 @@ async function unpickRun(e) {
       while (st.length) { const i = st.pop(); if (ext[i] || grid[i]) continue; ext[i] = 1; const x = i % W, y = (i / W) | 0; if (x > 0) st.push(i - 1); if (x < W - 1) st.push(i + 1); if (y > 0) st.push(i - W); if (y < Hh - 1) st.push(i + W); }
       for (let i = 0; i < grid.length; i++) if (!ext[i]) grid[i] = 1; }
     let area = 0; for (const g of grid) area += g;
-    out.push({ name, lay, W, H: Hh, x0: x0 - fx0, top: ymax - y1, grid, area, rect: maxRect(grid, W, Hh) });
+    out.push({ name, lay, W, H: Hh, x0: Math.round(x0 - fx0), top: Math.round(ymax - y1), grid, area, rect: maxRect(grid, W, Hh) });
   }
   const ph = UNP.photo[e.id] || (UNP.photo[e.id] = unpFlatLoad(e.id));
-  Object.assign(rec, { FX, FY, FZ, fx0, ymax, pieces: ph ? photoPieces(ph, kind === 'pants') : out, photo: ph || null, busy: false }); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ }
+  Object.assign(rec, { pieces: (() => { const P = ph ? photoPieces(ph, kind === 'pants') : out; return kind === 'pants' ? legsOpen(P) : P; })(), photo: ph || null, busy: false }); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ }
 }
-// 눕히기 시뮬레이션: 서 있던 옷이 → 납작하게 눌리며 뒤로 눕고 → 작업대 위에 펴지면 → 소품 재단선(빨간 점선, 아래 겹은 옅게)이 그려져요
-function unpickShow(on) {
-  const S0 = UNP.sim; if (S0) { scene.remove(S0.g); S0.g.traverse((o) => o.geometry && o.geometry.dispose()); cancelAnimationFrame(S0.raf); UNP.sim = null; }
-  if (UPC.g) UPC.g.visible = !on; if (!on) { camPreset(25, 150, 100); return; }
-  const e = EDIT, U = e && UNP.by[e.id]; if (!U || !U.pieces) return;
-  const m = U.src.mesh, uvA = m.geometry.attributes.uv, map = m.material && m.material.map, P0 = U.src.P, n = P0.length / 3;
-  const mat = new THREE.MeshStandardMaterial({ map: map || null, color: map ? 0xffffff : 0x5d7fb5, side: THREE.DoubleSide, roughness: 0.9 });
-  if (!map) setFab(mat, e.s.fab ? e.s.fab[e.kind === 'skirt' ? 'yoke' : 'body'] || { c: '#5d7fb5' } : { c: '#5d7fb5' });
-  m.updateMatrixWorld(true); const M = m.parent.matrixWorld, sc = new THREE.Vector3().setFromMatrixScale(M).x / 100, tx = M.elements[12], v3 = new THREE.Vector3(), A = new Float32Array(n * 3);   // sc: cm → 월드
-  let cz = 0, yb = 1e9, yt = -1e9; for (let i = 0; i < n; i++) { v3.set(P0[i * 3], P0[i * 3 + 1], P0[i * 3 + 2]).applyMatrix4(M); A[i * 3] = v3.x; A[i * 3 + 1] = v3.y; A[i * 3 + 2] = v3.z; cz += v3.z / n; yb = Math.min(yb, v3.y); yt = Math.max(yt, v3.y); }
-  // 축: 밑단 바닥(y = yb − 1.4), 옷 앞뒤 가운데 z. 서 있는 채로 납작하게 누른 모양 S → 축을 중심으로 뒤로 90° 눕히면 작업대 위 (허리가 안쪽, 앞판이 위)
-  const Hc = yt - yb, py = yb - 1.4 * sc, TY = py - 1.6 * sc, S = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { S[i * 3] = tx + U.FX[i] * sc; S[i * 3 + 1] = yt - (U.ymax - U.FY[i]) * sc - 1.4 * sc; S[i * 3 + 2] = cz + U.FZ[i] * sc; }
-  const x0w = tx + U.fx0 * sc, wTot = U.pieces.reduce((a, q) => Math.max(a, q.x0 + q.W), 0) * sc, mx = x0w + wTot / 2, g = new THREE.Group();
-  const ph = U.photo, pW = ph ? ph.W * sc : 0, pH = ph ? ph.H * sc : 0, px0 = mx - pW / 2, pz0 = cz - Hc / 2 - pH / 2;   // 눕힌 사진이 있으면 마지막에 그 사진(실제 모양 · cm)으로 바뀌어요
-  const table = new THREE.Mesh(new THREE.BoxGeometry(Math.max(wTot, pW) + 30, 3, Math.max(Hc, pH) + 30), new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.8 })); table.position.set(mx, TY - 1.5, cz - Hc / 2); g.add(table);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(A.slice(), 3)); if (uvA && uvA.count === n) geo.setAttribute('uv', uvA); const Fi = U.src.F, idx = [], d3 = (a, b, Q) => Math.hypot(Q[a * 3] - Q[b * 3], Q[a * 3 + 1] - Q[b * 3 + 1], Q[a * 3 + 2] - Q[b * 3 + 2]);
-  for (let t = 0; t < Fi.length; t += 3) { const v = [Fi[t], Fi[t + 1], Fi[t + 2]]; if ([0, 1, 2].every((j) => d3(v[j], v[(j + 1) % 3], S) <= d3(v[j], v[(j + 1) % 3], A) * 2.5 + 2 * sc)) idx.push(...v); }   // 눌러 펴며 크게 늘어나는 삼각형(가랑이 사이 막)은 빼요
-  geo.setIndex(idx); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, mat));
-  let photo = null; if (ph) { const tex = new THREE.TextureLoader().load(ph.img); tex.colorSpace = THREE.SRGBColorSpace;
-    photo = new THREE.Mesh(new THREE.PlaneGeometry(pW, pH), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false })); photo.rotation.x = -Math.PI / 2; photo.position.set(mx, py + 2.2 * sc, cz - Hc / 2); g.add(photo); mat.transparent = true; }
-  // 소품 재단선: 조각의 1cm 칸(위 = 허리·어깨) → 작업대 위 자리 · 아래 겹(뒤판)은 옅게
-  const pl = UPC.last || upcPlan(), reds = [];
-  pl.bins.forEach((b, bi) => { const q = U.pieces[b.pi]; if (!q) return; const r = q.rect, up = q.lay > 0, red = new THREE.LineDashedMaterial({ color: 0xd4462a, dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0 }); red.userData.max = up ? 1 : 0.35; reds.push(red);
-    for (const it of pl.res.placed[bi]) { const X0 = (ph ? px0 : x0w) + (q.x0 + r[2] + it.x) * sc, Z0 = (ph ? pz0 : cz - Hc) + (q.top + r[3] + it.y) * sc, y = py + (up ? 2.6 : 1.8) * sc;
-      const Ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[0, 0], [it.w, 0], [it.w, it.h], [0, it.h], [0, 0]].map(([x, z]) => new THREE.Vector3(X0 + x * sc, y, Z0 + z * sc))), red); Ln.computeLineDistances(); g.add(Ln); } });
-  scene.add(g); controls.autoRotate = false;   // 앞쪽 위에서 작업대를 내려다봐요
-  const dist = Math.max(wTot, Hc, pW, pH) * 2.5; camera.position.set(mx, TY + dist * 0.78, cz - Hc / 2 + dist * 0.6); controls.target.set(mx, TY + 10, cz - Hc / 2); controls.update();
-  const sim = (UNP.sim = { g, raf: 0 }), t0 = performance.now(), ease = (x) => x * x * (3 - 2 * x), pos = geo.attributes.position.array;
-  const step = () => { const t = (performance.now() - t0) / 1000, f = ease(Math.min(1, Math.max(0, (t - 0.3) / 1.6))), r = ease(Math.min(1, Math.max(0, (t - 1.4) / 2))), al = -Math.PI / 2 * r, ca = Math.cos(al), sa = Math.sin(al), lift = Math.sin(Math.PI * r) * 6 * sc;
-    for (let i = 0; i < n; i++) { const k = i * 3, qy = A[k + 1] + (S[k + 1] - A[k + 1]) * f - py, qz = A[k + 2] + (S[k + 2] - A[k + 2]) * f - cz;
-      pos[k] = A[k] + (S[k] - A[k]) * f; pos[k + 1] = py + qy * ca - qz * sa + lift; pos[k + 2] = cz + qy * sa + qz * ca; }
-    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
-    if (photo) { const k = Math.max(0, Math.min(1, (t - 3.3) / 0.7)); photo.material.opacity = k; mat.opacity = 1 - k; }
-    for (const red of reds) red.opacity = red.userData.max * Math.max(0, Math.min(1, (t - (photo ? 4 : 3.4)) / 0.6));
-    if (t < 4.8) sim.raf = requestAnimationFrame(step); };
-  sim.raf = requestAnimationFrame(step);
-}
-
 // ---------------- panel ----------------
 function upcPanel() {
   const pl = upcPlan(), TT = pl.T, p = pl.p, ok = !pl.res.miss.length, P = $('#panel'); P.className = 'panel t-upcycle';
@@ -20578,8 +20548,8 @@ function upcPanel() {
     <div class="sk-card upc-card"><div class="sk-goal"><span>크기</span><b>${escapeHTML(TT.n)}</b><small>슬라이더를 움직이면 3D가 바로 바뀌어요.</small></div>
     ${TT.params.map(([id, label, , mn, mx]) => slider('upc_' + id, label, mn, mx, 1, p[id], 'cm')).join('')}
     ${toggle('upcPatch', '조각 이어 붙여 만들기 (패치워크)', UPC.patch, '옷 조각이 작으면 2~6조각으로 나눠 잘라 이어 붙여요')}</div>
-    ${EDIT instanceof MeshEngine ? (() => { const U = UNP.by[EDIT.id]; return `<div class="sk-card upc-card"><div class="sk-goal"><span>원단화</span><b>${U && U.pieces ? `${U.photo ? '바닥에 눕힌 사진으로 잰' : '옷을 눕혀 납작하게 편'} 판 ${U.pieces.length}장` : '3D 옷을 눕혀 납작하게 펴는 중'}</b><small>${U && U.pieces ? U.pieces.map((q) => `${escapeHTML(q.name)} ${q.W}×${q.H}cm`).join(' · ') + (U.photo ? '' : ' — 재단선 보기에서 A4 용지와 함께 \'지금 화면 저장\'을 누르면 실제로 눕힌 모양과 cm로 바뀌어요') : '1초쯤 걸려요. 다 펴지면 그 판으로 원단을 다시 계산해요.'}</small></div>
-      ${U && U.pieces ? `<div class="mk-chips"><button type="button" class="chip ${UNP.sim ? 'on' : ''}" id="unpPlay">${UNP.sim ? '다시 보기' : '▶ 옷 눕혀 펼치기'}</button>${UNP.sim ? '<button type="button" class="chip" id="unpItem">완성 소품 보기</button>' : ''}</div>` : ''}</div>`; })() : ''}
+    ${EDIT instanceof MeshEngine ? (() => { const U = UNP.by[EDIT.id]; return `<div class="sk-card upc-card"><div class="sk-goal"><span>원단화</span><b>${U && U.pieces ? `${U.photo ? '바닥에 펼친 사진으로 잰' : '3D로 잰'} 판 ${U.pieces.length}장` : '3D 옷 판 크기를 재는 중'}</b><small>${U && U.pieces ? U.pieces.map((q) => `${escapeHTML(q.name)} ${q.W}×${q.H}cm`).join(' · ') + (U.photo ? '' : ' — 재단선 보기에서 A4 용지와 함께 \'지금 화면 저장\'을 누르면 실제로 눕힌 모양과 cm로 바뀌어요') : '1초쯤 걸려요. 다 펴지면 그 판으로 원단을 다시 계산해요.'}</small></div>
+      </div>`; })() : ''}
     <div class="sk-card upc-card"><div class="sk-goal"><span>원단</span><b>${ok ? '이 옷 원단으로 만들 수 있어요' : '원단이 모자라요'}</b></div>
     <div class="upc-fit ${ok ? 'ok' : 'bad'}"><b>${ok ? '이 옷 원단으로 만들 수 있어요' : '원단이 모자라요'}</b>
       <span>필요 ${Math.round(pl.need).toLocaleString()}cm² · 옷에서 나오는 판 ${Math.round(pl.have).toLocaleString()}cm² · 원단 사용률 ${Math.round(pl.reuse * 100)}%</span>
@@ -20590,7 +20560,7 @@ function upcPanel() {
   for (const [id] of TT.params) { const el = document.getElementById('upc_' + id); if (!el) continue; const sync = () => { p[id] = +el.value; document.getElementById('upc_' + id + '-o').textContent = el.value + 'cm'; const n = document.getElementById('upc_' + id + '-n'); if (n) n.value = el.value; };
     el.addEventListener('input', () => { sync(); buildItem3D(); }); el.addEventListener('change', () => { sync(); upcPanel(); }); }
   T('upcFit', () => { Object.assign(p, pl.maxScale); upcPanel(); buildItem3D(); });
-  T('unpPlay', () => { unpickShow(true); upcPanel(); }); T('unpItem', () => { unpickShow(false); upcPanel(); }); T('upcGuide', upcGuide); T('upcPatch', () => { UPC.patch = !UPC.patch; upcPanel(); }); bindItemSwitch();
+  T('upcGuide', upcGuide); T('upcPatch', () => { UPC.patch = !UPC.patch; upcPanel(); }); bindItemSwitch();
   $('#hud').innerHTML = `<div class="m who"><span class="k">변환 중</span><span class="v sm">${escapeHTML(EDIT.it.title)} → ${TT.n}</span></div>` + TT.params.map(([id, l]) => cell(l, String(p[id]), '')).join('') + cell('원단 사용률', String(Math.round(pl.reuse * 100)), ok ? '만들 수 있음' : '원단 부족', ok ? 'ok' : 'bad');
 }
 // =====================================================================================================
@@ -23949,7 +23919,7 @@ let lastT = performance.now();
 renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (document.querySelector('.sheet:not([hidden]),#studioTools:not([hidden]),#studioLab:not([hidden])')) return; /* a full-screen sheet (guide, 만들기, workshop…) covers the 3D view: don't draw it */ if (document.body.classList.contains('welcoming') && now - (window.__rwWV || 0) > 400) { window.__rwWV = now; welcomeView(); }   /* 1123: 늦게 끝난 썸네일 촬영이 카메라를 되돌려 옷 고르기로 돌아오면 아바타가 사라지던 것 */ simFrame(dt); controls.update(); const s = 1 + 0.08 * Math.sin(performance.now() / 300); handlesG.children.forEach((h) => { h.userData.ring.lookAt(camera.position); h.userData.ring.scale.setScalar(s); }); renderView(); });
 window.__rewear = { openScan: (m) => openScan(m), bs: { bsFrames, bsSegment, bsMeasure }, matName: (e) => matOf(e, e.kind === 'skirt' ? 'yoke' : 'body').n + ' (' + matGuess(e.it).why + ')', get S() { return S; }, get W() { return W; }, get SIM() { return SIM; }, simStep, setDrape, worn, wdTestSet, openWardrobe: () => openWardrobe(), D, addItem, feasibility, ENG, openGuide, camPreset, rebuildAll, commit, applyFabricsAll, renderSwitch, renderPanel, camPreset, setEdit: (id) => { EDIT = ENG[id]; renderSwitch(); renderPanel(); rebuildAll(); } };
 // 12-16: AR 재단선 보기에서 저장한 '바닥에 눕힌 사진' → 그 옷의 원단화를 사진 모양 · cm로 다시 계산
-window.__rewear.flatPhoto = (id, r) => { UNP.photo[id] = r; unpFlatSave(id, r); delete UNP.by[id]; if (UNP.sim) unpickShow(false); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ } };
+window.__rewear.flatPhoto = (id, r) => { UNP.photo[id] = r; unpFlatSave(id, r); delete UNP.by[id]; try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ } };
 
 
 // =====================================================================================================
@@ -28882,18 +28852,14 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   $('#arSave').onclick = () => {
     const P = S.plans[S.pi], fl = saveFlat(); msg(fl ? `저장했어요 · 눕힌 모양 ${fl}로 소품 원단화도 바뀌었어요` : '화면을 저장했어요 · 옷 옆에 A4 용지가 보이면 소품 원단화에도 쓰여요'); cv.toBlob((bl) => { if (!bl) return; const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = `REWEAR_재단선_${(P && P.title || '옷').replace(/[\\/:*?"<>|]/g, '')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
   };
-  // 12-16: '지금 화면 저장'은 바닥에 펼친 옷 한 장을 원단화에도 넘겨요 (옷 칸 · A4 cm 비율 · 옷만 오린 사진) — 옷과 A4가 다 보일 때만
+  // 12-16: '지금 화면 저장'은 바닥에 펼친 옷 한 장을 원단화에도 넘겨요 (옷 칸 → A4 cm 비율의 1cm 지도) — 옷과 A4가 다 보일 때만
   function saveFlat() {
     const P = S.plans[S.pi], det = S.det, a4 = S.a4, rw = RW();
     if (!P || !det || !det.ok || !a4 || !rw || !rw.flatPhoto) return false;
-    const { mask: M, GW: gw, GH: gh, box: b } = det, g = F.width / gw, W = (b.x1 - b.x0 + 1) / a4.ppcX, H = (b.y1 - b.y0 + 1) / a4.ppcY;
+    const { mask: M, GW: gw, GH: gh, box: b } = det, W = (b.x1 - b.x0 + 1) / a4.ppcX, H = (b.y1 - b.y0 + 1) / a4.ppcY;
     const Wc = Math.round(W), Hc = Math.round(H), grid = new Uint8Array(Wc * Hc);   // 1cm 칸 (줄은 위에서부터)
     for (let y = 0; y < Hc; y++) for (let x = 0; x < Wc; x++) { const gxp = Math.min(gw - 1, Math.floor(b.x0 + (x + 0.5) * a4.ppcX)), gyp = Math.min(gh - 1, Math.floor(b.y0 + (y + 0.5) * a4.ppcY)); grid[y * Wc + x] = M[gyp * gw + gxp]; }
-    HM.width = gw; HM.height = gh; const im = hx.createImageData(gw, gh); for (let i = 0; i < M.length; i++) if (M[i]) im.data[i * 4 + 3] = 255; hx.putImageData(im, 0, 0);
-    const pw = Math.round((b.x1 - b.x0 + 1) * g), ph = Math.round((b.y1 - b.y0 + 1) * g), C = document.createElement('canvas'); C.width = pw; C.height = ph; const c2 = C.getContext('2d');
-    c2.imageSmoothingEnabled = true; c2.filter = 'blur(1.5px)'; c2.drawImage(HM, b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1, 0, 0, pw, ph); c2.filter = 'none';
-    c2.globalCompositeOperation = 'source-in'; c2.drawImage(F, b.x0 * g, b.y0 * g, pw, ph, 0, 0, pw, ph);
-    rw.flatPhoto(P.eid, { W: Wc, H: Hc, grid, img: C.toDataURL('image/webp', 0.85) });
+    rw.flatPhoto(P.eid, { W: Wc, H: Hc, grid });
     return `${Wc}×${Hc}cm`;
   }
   $('#arClose').onclick = () => close();
