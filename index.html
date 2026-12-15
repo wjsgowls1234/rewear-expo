@@ -2299,6 +2299,7 @@ body[data-fs="6"] #modebar{top:auto;bottom:16px;white-space:nowrap;max-width:cal
 .wl-hang .wl-wc img,.wl-hang .wl-wc img.cut{display:block;width:100%;aspect-ratio:1;margin-top:-5px;object-fit:contain;background:none;padding:0;border-radius:0;filter:drop-shadow(0 9px 9px rgba(20,35,70,.22))}
 .wl-hang .wl-wc b,.wl-hang .wl-wc small{display:none}
 .wl-hang .wl-wc img.sam{object-position:50% 0}
+.wl-wc img.wait{background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.7) 0,transparent 60%)!important;animation:wlWait 1.1s ease-in-out infinite alternate}@keyframes wlWait{from{opacity:.35}to{opacity:.9}}
 .wl-ren{margin-left:6px;border:0;background:none;color:inherit;opacity:.6;cursor:pointer;font:inherit;font-size:.9em;padding:0 4px}.wl-ren:hover{opacity:1}
 .wl-renf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}.wl-renf input,.wl-renf select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0}.wl-renf input{width:10em}   /* SAM 3 사진 컷아웃: 옷걸이 바로 아래에 붙여요 */
 .wl-hang .wl-wdel{top:34px;right:2px;opacity:0}
@@ -2516,6 +2517,18 @@ html.flow-on body:not(.welcoming) #fPrev{min-height:40px;border-radius:10px}
 
 /* 자동 해체 효과 */
 .dc-intro .dc-item{margin-bottom:12px;scroll-margin-top:12px}
+.dc-two{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px;align-items:start}   /* 혜진 12-16: 상의·하의를 한 화면에 나란히 */
+.dc-two>.dc-item,.dc-two>.fl-card,.dc-two>.dc-mstage{margin:0!important;min-width:0}
+.dc-two .dc-item .dc-grid{grid-template-columns:1fr}
+.dc-two .dc-mstage .dc-svg.mark{max-height:max(240px,calc(100vh - 380px));width:100%}
+.dc-two-h{margin:0 0 6px;font-size:14px}
+#flowBody .dc-two .dc-side{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-content:start}
+#flowBody .dc-two .dc-side>.note{grid-column:1/-1;font-size:12px;margin-top:4px!important}
+#flowBody .dc-two .dc-row{padding:5px 0;gap:1px 8px}#flowBody .dc-two .dc-row b{font-size:13px}#flowBody .dc-two .dc-row small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flowBody .dc-two .dc-row .bar{height:5px!important;min-height:0!important}
+#flowBody .dc-two .dc-stage{min-height:200px;max-height:calc(100vh - 470px)}
+@media (max-width:760px){.dc-two{grid-auto-flow:row}}
+
 .dc-intro .dc-stage{min-height:240px}
 .dc-intro .dc-stage:has(> canvas.dc-3d) > .dc-svg{display:none}   /* 1125: 3D 캔버스가 있는 동안 숨긴 2D 그림이 자리만 차지해 아래가 비었어요 */
 .dc-stage .dc-cap{position:absolute;left:16px;top:14px;z-index:3;padding:6px 12px;border-radius:999px;background:rgba(31,47,82,.88);color:#fff;font-size:13px;font-weight:600;pointer-events:none}
@@ -17917,27 +17930,27 @@ ${dcFitNote(it)}<div class="dc-grid"><div class="dc-stage">${done && DCA.img[id]
   let rest = '', more = [];
   if (all) {
     const allK = ids.flatMap((id) => dcPartsOf(id).map((p) => id + ':' + p.k)), allOn = allK.length && allK.every((k) => st.harvest[k]);
-    const parts = `<div class="dc-allbar"><button class="chip ${allOn ? 'on' : ''}" data-fa="dcpartall" type="button" aria-pressed="${!!allOn}">${allOn ? '✓ 모두 해제' : '모두 선택'}</button><small>${allK.filter((k) => st.harvest[k]).length} / ${allK.length}개 건짐</small></div>` + ids.map((id) => `<div class="fl-card"><h2>${escapeHTML(D.items[id].title)} · 건질 수 있는 부품</h2><div class="dc-parts">${dcPartsOf(id).map((p) => `<button class="dc-part ${st.harvest[id + ':' + p.k] ? 'on' : ''}" data-fa="dcpart" data-k="${id}:${p.k}"><span class="bx">${st.harvest[id + ':' + p.k] ? '✓' : ''}</span>${dcPartImgHTML(id, p)}<span><b>${p.name}</b><small>${p.tip}</small></span></button>`).join('')}</div></div>`).join('');
+    const parts = `<div class="dc-allbar"><button class="chip ${allOn ? 'on' : ''}" data-fa="dcpartall" type="button" aria-pressed="${!!allOn}">${allOn ? '✓ 모두 해제' : '모두 선택'}</button><small>${allK.filter((k) => st.harvest[k]).length} / ${allK.length}개 건짐</small></div><div class="dc-two">` + ids.map((id) => `<div class="fl-card"><h2>${escapeHTML(D.items[id].title)} · 건질 수 있는 부품</h2><div class="dc-parts">${dcPartsOf(id).map((p) => `<button class="dc-part ${st.harvest[id + ':' + p.k] ? 'on' : ''}" data-fa="dcpart" data-k="${id}:${p.k}"><span class="bx">${st.harvest[id + ':' + p.k] ? '✓' : ''}</span>${dcPartImgHTML(id, p)}<span><b>${p.name}</b><small>${p.tip}</small></span></button>`).join('')}</div></div>`).join('') + '</div>';
     const mark = `<div class="fl-card"><h2>흠집 표시</h2>${dcAiNote()}<p class="note" style="margin-top:6px">흠집을 동그라미로 표시해요. 표시한 곳은 원단 계산에서 빼요. (표시를 누르면 지워져요)</p><p class="dc-toolhint">${DC_TOOLS[st.tool || 'circle'][1]}</p>
 <div class="dc-tool"><span class="lb">종류</span>${Object.entries(DC_TYPES).map(([k, v]) => `<button class="chip ${st.type === k ? 'on' : ''}" data-fa="dctype" data-v="${k}"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${v[1]};margin-right:5px"></i>${v[0]}</button>`).join('')}<span class="lb" style="margin-left:10px">그리기</span>${Object.entries(DC_TOOLS).map(([k, v]) => `<button class="chip ${(st.tool || 'circle') === k ? 'on' : ''}" data-fa="dctool" data-v="${k}" aria-pressed="${(st.tool || 'circle') === k}">${k === 'circle' ? '◯' : '✎'} ${v[0]}</button>`).join('')}<span class="dc-zoom" role="group" aria-label="조각 크기"><button type="button" class="chip" data-z="-" aria-label="작게 보기">−</button><button type="button" class="chip" data-z="0">맞춤</button><button type="button" class="chip" data-z="+" aria-label="크게 보기">+</button></span></div>
-${ids.map((id) => `<div class="dc-stage dc-mstage${DCZ > 1 ? ' zoomed' : ''}" style="margin-bottom:10px;--z:${DCZ}">${dcSvg(id, 'mark')}</div>`).join('')}</div>`;
+<div class="dc-two">${ids.map((id) => `<div class="dc-stage dc-mstage${DCZ > 1 ? ' zoomed' : ''}" style="margin-bottom:10px;--z:${DCZ}"><h3 class="dc-two-h">${escapeHTML(D.items[id].title)}</h3>${dcSvg(id, 'mark')}</div>`).join('')}</div></div>`;
     const fab = (id) => { const it = D.items[id], s = flStats(it), lost = dcLostOf(id); let prop = it.fabric || '', M = null; try { M = matOf(ENG[id], 'body'); } catch { /* no engine */ }
       return `<tr><td>${escapeHTML(it.title)}</td><td>${escapeHTML(it.fabric || '–')}${M ? `<small style="display:block;color:var(--muted)">${escapeHTML(matSummary(M))}</small>` : ''}</td><td class="num">${fmtN(s.usable)}</td><td class="num">${lost ? '−' + fmtN(lost) : '0'}</td><td class="num"><b>${fmtN(s.usable - lost)}</b></td><td class="num">${s.maxP[0].toFixed(0)}×${s.maxP[1].toFixed(0)}</td><td>${it.scale === 1 ? flChip('측정', 'm') : flChip('추정', 'e')}</td></tr>`; };
     const fi = flFabricInfo(), harv = dcSummary().harvested;
     const card = `<div class="fl-card dc-sum"><h2>원단 카드</h2><div class="tbl"><table class="fl-t"><thead><tr><th>옷</th><th>천</th><th class="num">쓸 수 있는 면적(cm²)</th><th class="num">흠집 손실</th><th class="num">남는 면적</th><th class="num">가장 큰 조각(cm)</th><th>치수</th></tr></thead><tbody>${ids.map(fab).join('')}${ids.length > 1 ? `<tr><td class="t" colspan="4">합계</td><td class="num"><b>${fmtN(fi.supply)}</b></td><td class="num">${fi.maxP[0].toFixed(0)}×${fi.maxP[1].toFixed(0)}</td><td></td></tr>` : ''}</tbody></table></div>
 <p class="note">쓸 수 있는 면적은 솔기 여유와 재단 손실(15%)을 뺀 값이에요. 표시한 흠집 ${st.defects.length}곳 · 건진 부품 ${harv.length}개${harv.length ? ' (' + harv.map(escapeHTML).join(', ') + ')' : ''}. 다음 단계에서 이 원단에 맞는 새 옷을 골라요.</p></div>`;
     setTimeout(dcPartFill, 0);
-    more = [['건질 부품', `<div class="dc-step">${parts}</div>`], ['상태 표시', mark], ['원단 카드', card]];
+    more = [['건질 부품', `<div class="dc-step">${parts.replace(/^(<div class="dc-allbar">[\s\S]*?<\/div>)/, '$1<div class="dc-two">')}</div></div>`], ['상태 표시', mark], ['원단 카드', card]];
   } else rest = `<div class="dc-lock">모든 솔기를 뜯으면 건질 부품 고르기, 상태 표시, 원단 카드가 열려요.</div>`;
   // 아래로 길게 내리지 않고, 다음 버튼으로 옆으로 넘겨요: 옷마다 해체 → 건질 부품 → 상태 표시 → 원단 카드
   const fabSlide = `<div class="fl-card"><h2>원단 확인</h2><p class="note" style="margin-top:0">원단 종류를 몰라도 괜찮아요. 옷을 손으로 당겨 보고 가장 가까운 것을 골라 주세요. 모르겠으면 스캔이 알아본 원단으로 둬요. 드레이핑에서 천이 늘어나고 처지는 정도와 설계서의 밑단 마감 방법에 쓰여요.</p>
-${ids.map((id) => { const it = D.items[id], e = ENG[id], mk = e && e.kind === 'skirt' ? 'yoke' : 'body'; let curK = '', M = null, why = ''; try { curK = matKeyOf(e, mk); M = FAB_MAT[curK]; why = matGuess(it).why; } catch { /* no engine */ }
+<div class="dc-two">${ids.map((id) => { const it = D.items[id], e = ENG[id], mk = e && e.kind === 'skirt' ? 'yoke' : 'body'; let curK = '', M = null, why = ''; try { curK = matKeyOf(e, mk); M = FAB_MAT[curK]; why = matGuess(it).why; } catch { /* no engine */ }
   const FI = it.fabricInfo, PN = { solid: '무지', texture: '무지(질감)', dot: '도트', stripe: '줄무늬', check: '체크' };
   return `<div class="fab-fix"><h3 style="margin:10px 0 4px;font-size:15px">${escapeHTML(it.title)}</h3><p class="hint" style="margin:0 0 6px">지금: <b>${M ? escapeHTML(M.n) : '알 수 없음'}</b>${M ? ' · ' + escapeHTML(matSummary(M).replace(M.n + ' · ', '')) : ''}${why ? ` · 알아본 곳: ${escapeHTML(why)}` : ''}</p>
     ${FI ? `<div class="fabscan"><b>스캔에서 읽은 원단</b><span>${[FI.fabric ? `${escapeHTML(FI.fabric.name)} · 추정 ${Math.round((FI.fabric.confidence || 0) * 100)}%` : '', FI.print ? `무늬 ${PN[FI.print.kind] || FI.print.kind}` : ''].filter(Boolean).join(' · ')}</span><span class="sw-row">${(FI.colors || []).map((c) => `<i style="--c:${c.hex}"></i>`).join('')}</span></div>` : ''}
-    <p class="hint" style="margin:8px 0 4px"><b>손으로 당겨 보면 어때요?</b></p><div class="chips">${FEEL_OPTS.map(([k, n, d]) => `<button type="button" class="chip ${(FABFEEL[id] || 'unknown') === k ? 'on' : ''}" data-fa="fabfeel" data-id="${id}" data-v="${k}" title="${d}">${n}</button>`).join('')}</div><details style="margin-top:8px"><summary class="hint" style="cursor:pointer">원단 종류를 알면 직접 고르기</summary><div class="chips" style="margin-top:6px">${MAT_ORDER.map((k) => `<button type="button" class="chip ${k === curK ? 'on' : ''}" data-fa="fabfix" data-id="${id}" data-v="${k}">${FAB_MAT[k].n}</button>`).join('')}</div></details></div>`; }).join('')}</div>`;
+    <p class="hint" style="margin:8px 0 4px"><b>손으로 당겨 보면 어때요?</b></p><div class="chips">${FEEL_OPTS.map(([k, n, d]) => `<button type="button" class="chip ${(FABFEEL[id] || 'unknown') === k ? 'on' : ''}" data-fa="fabfeel" data-id="${id}" data-v="${k}" title="${d}">${n}</button>`).join('')}</div><details style="margin-top:8px"><summary class="hint" style="cursor:pointer">원단 종류를 알면 직접 고르기</summary><div class="chips" style="margin-top:6px">${MAT_ORDER.map((k) => `<button type="button" class="chip ${k === curK ? 'on' : ''}" data-fa="fabfix" data-id="${id}" data-v="${k}">${FAB_MAT[k].n}</button>`).join('')}</div></details></div>`; }).join('')}</div></div>`;
   more.push(['원단 확인', fabSlide]);
-  const intro = ['해체 보기', `<div class="dc-intro">${items.join('')}</div>`];   // 1125: 스캔한 옷 → 패턴 조각으로 펼치는 해체 시뮬레이션을 첫 화면에 다시 연결
+  const intro = ['해체 보기', `<div class="dc-intro dc-two">${items.join('')}</div>`];   // 1125: 스캔한 옷 → 패턴 조각으로 펼치는 해체 시뮬레이션을 첫 화면에 다시 연결
   const sl = [intro, ...more.filter((x) => x[0] === '상태 표시'), ...more.filter((x) => x[0] === '원단 확인'), ...more.filter((x) => x[0] === '건질 부품')].map(([n, h]) => [n === '상태 표시' ? '흠집 표시' : n, h]);   // 원단 카드는 빼요
   FL.dcSub = Math.max(0, Math.min(sl.length - 1, FL.dcSub || 0)); DCS.names = sl.map((x) => x[0]);
   return `<section><h1 class="fl-h">옷 상태를 확인해요</h1><p class="note">옷을 패턴 조각으로 펼쳐 보고, 흠집과 다시 쓸 부품을 표시해요. <span class="fl-help" tabindex="0" role="note" aria-label="표시한 흠집은 꾸미기 3D와 추천에 그대로 넘어가요. 실제로 뜯고 자르는 건 작업실에서 해요." data-tip="표시한 흠집은 꾸미기 3D와 추천에 그대로 넘어가요. 실제로 뜯고 자르는 건 작업실에서 해요.">ⓘ</span></p></section>
@@ -19303,7 +19316,7 @@ function wlWardHTML() {
     const hook = (slot) => slot === 'top'   // 상의는 어깨 옷걸이, 하의는 집게 옷걸이
       ? '<svg class="wl-hk" viewBox="0 0 60 30" aria-hidden="true"><path d="M30 13V9.6c0-1.6 3.4-2.2 3.4-5.2a3.4 3.4 0 1 0-6.8 0"/><path d="M30 13 5 27h50Z"/></svg>'
       : '<svg class="wl-hk" viewBox="0 0 60 30" aria-hidden="true"><path d="M30 19V9.6c0-1.6 3.4-2.2 3.4-5.2a3.4 3.4 0 1 0-6.8 0"/><path d="M9 19h42"/><path d="M14 19v9M46 19v9"/></svg>';
-    const card = (id, slot) => { const it = D.items[id], on = S[slot] === id, b = `<button class="wl-wc" data-ws="${slot}" data-id="${id}" aria-pressed="${on}" aria-label="${escapeHTML(it.title)}">${hook(slot)}<img src="${wlCut(id) || WL_SHOTS[id] || it.thumb || ''}" class="${wlCut(id) ? 'cut sam' : WL_SHOTS[id] ? 'cut' : ''}" alt=""><b>${escapeHTML(it.title)}</b><small>${escapeHTML(it.fabric || it.sub || '')}</small></button>`;
+    const card = (id, slot) => { const it = D.items[id], on = S[slot] === id, b = `<button class="wl-wc" data-ws="${slot}" data-id="${id}" aria-pressed="${on}" aria-label="${escapeHTML(it.title)}">${hook(slot)}<img src="${wlCut(id) || WL_SHOTS[id] || ((wlShots.tried || {})[id] ? it.thumb || '' : WL_BLANK)}" class="${wlCut(id) ? 'cut sam' : WL_SHOTS[id] ? 'cut' : (wlShots.tried || {})[id] ? '' : 'cut wait'}" alt=""><b>${escapeHTML(it.title)}</b><small>${escapeHTML(it.fabric || it.sub || '')}</small></button>`;
       const del = src === 'mine' ? `<button class="wl-wdel ${wlWardHTML.delAsk === id ? 'ask' : ''}" data-wdel="${id}" type="button" aria-label="${escapeHTML(it.title)} 옷장에서 삭제" title="옷장에서 삭제">${wlWardHTML.delAsk === id ? '삭제할까요?' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'}</button>` : '';   // 1026: × 대신 휴지통 (어두운 옷장에서 ×가 안 보였어요)
       return `<div class="wl-hang ${on ? 'on' : ''} ${on && wlWardHTML.just === id ? 'swing' : ''} ${wlWardHTML.delAsk === id ? 'ask' : ''}">${b}${del}</div>`; };   // 1029: '삭제할까요?' 중인 옷은 앞으로 돌아본 채로
     const grid = (list, slot, label) => { const it = list.includes(S[slot]) ? D.items[S[slot]] : null;
@@ -19398,6 +19411,7 @@ function wlAvThumbNow() {                           // 지금 아바타 사진�
 // 옷장 사진: 스캔한 옷은 3D 옷 그대로 (wlShot). 샘플 옷만 누끼 사진(item.cutout)을 써요.
 const wlCut = (id) => { const it = D.items[id]; return it && !it.scan && !/^scan_/.test(id) ? it.cutout || null : null; };
 const WL_SHOTS = {};
+const WL_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   // 3D 그림을 찍는 동안 빈 자리
 function wlShots() {                                // one garment per frame so the slide stays smooth; the cards swap to the 3D cut-outs as they arrive
   const ids = [...document.querySelectorAll('#wlWard .wl-wc[data-id]')].map((b) => b.dataset.id).filter((id, i, a) => a.indexOf(id) === i && !wlCut(id) && !WL_SHOTS[id] && !(wlShots.tried || {})[id]);
   const todo = ids.filter((id) => ENG[id]);   // 스캔 옷은 옷장이 열린 뒤에 3D가 만들어져요 → 그때 다시 찍어요
@@ -19406,7 +19420,7 @@ function wlShots() {                                // one garment per frame so 
   const next = () => {
     const id = todo.shift(); if (!id || !$('#wlWard')) { wlShots.busy = false; try { welcomeView(); wlWardShow(); } catch { /* not ready */ } return; }
     const u = wlShot(id); (wlShots.tried = wlShots.tried || {})[id] = 1; if (u) WL_SHOTS[id] = u;
-    if (WL_SHOTS[id] && !wlCut(id)) document.querySelectorAll(`#wlWard .wl-wc[data-id="${id}"] img`).forEach((im) => { im.src = WL_SHOTS[id]; im.classList.add('cut'); });
+    if (!wlCut(id)) document.querySelectorAll(`#wlWard .wl-wc[data-id="${id}"] img`).forEach((im) => { im.classList.remove('wait'); if (WL_SHOTS[id]) { im.src = WL_SHOTS[id]; im.classList.add('cut'); } else { im.src = D.items[id].thumb || ''; im.classList.remove('cut'); } });   // 3D 그림이 나오기 전에는 스캔 사진을 먼저 보이지 않아요
     setTimeout(next, 30);
   };
   setTimeout(next, 650);
