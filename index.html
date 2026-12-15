@@ -27995,6 +27995,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 #arG .ar-leg i{display:inline-block;width:24px;height:0;margin-right:8px;vertical-align:middle}
 #arG .ar-leg .g{border-top:3px solid #e0ad6c}
 #arG .ar-leg .c{border-top:3px dashed #c8402a}
+#arG .ar-leg .f{height:12px;border-radius:2px;background:rgba(240,184,103,.45)}
 #arG .ar-leg .h{height:12px;border-radius:2px;background:repeating-linear-gradient(135deg,#c8402a 0 1.5px,transparent 1.5px 5px)}
 #arG .ar-leg small{font-size:12px;color:#5b6782}
 #arG .ar-steps{padding-top:12px;border-top:1px solid rgba(31,47,82,.14);font-size:13px;color:#3e4d6b}
@@ -28005,6 +28006,11 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 #arG .ar-steps ol{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.5}
 #arG .ar-steps li span{display:inline-block;margin-right:6px;padding:0 6px;border-radius:4px;background:#e4dbc9;font-size:12px;font-weight:600;color:#7d5a1c}
 #arG .ar-steps.fold ol{display:none}
+#arG .ar-stepl li{cursor:pointer;padding:6px 8px;margin-left:-8px;border-radius:8px}
+#arG .ar-stepl li:hover{background:rgba(31,47,82,.06)}
+#arG .ar-stepl li.on{background:#1f2f52;color:#fff}
+#arG .ar-stepl li.on span{background:#e0ad6c;color:#1f2f52}
+#arG .ar-stepl li small{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#e4dbc9}
 #arG .ar-bar{flex:none;height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 16px;background:rgba(251,249,244,.92);box-shadow:0 -2px 14px rgba(31,47,82,.08)}
 #arG .ar-bar #arClose{justify-self:start}
 #arG .ar-msg{margin:0;font-size:13px;color:#3e4d6b;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
@@ -28023,7 +28029,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     <button type="button" class="ar-pri" id="arFreeze">선 고정</button>
     <button type="button" class="ar-sw" id="arAdj" role="switch" aria-checked="false">직접 맞추기</button>
     <div class="ar-once"><button type="button" class="ar-b2" id="arRot">화면 돌리기</button><button type="button" class="ar-b2" id="arCam">카메라 바꾸기</button><button type="button" class="ar-b2 wide" id="arSave">지금 화면 저장</button></div>
-    <div class="ar-leg"><div><i class="g"></i>완성선</div><div><i class="c"></i>자를 선</div><div><i class="h"></i>잘라낼 곳</div><small>선은 대략 위치예요. 자르기 전에 줄자로 한 번 더 재 주세요</small></div>
+    <div class="ar-leg"><div><i class="g"></i>그을 선 (완성선 · 여기서 접어요)</div><div><i class="c"></i>자를 선 (시접만큼 아래)</div><div><i class="f"></i>접어 올릴 천</div><div><i class="h"></i>잘라낼 곳</div><small>선은 대략 위치예요. 자르기 전에 줄자로 한 번 더 재 주세요</small></div>
     <div class="ar-steps" id="arSteps"></div>
   </aside>
 </div>
@@ -28040,7 +28046,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   const S = {
     on: false, stream: null, video: null, img: null, devs: [], devI: -1,
     rot: 0, scanT: 0, srcKey: 0, ai: null, aiMsg: '', frozen: false, adj: false, box: null, det: null, geo: null, prev: null,
-    plans: [], pi: 0, lastDet: 0, raf: 0, view: null, drag: null, imgs: {},   // imgs: 옷(plan)마다 올린 사진
+    plans: [], pi: 0, step: -1, lastDet: 0, raf: 0, view: null, drag: null, imgs: {},   // imgs: 옷(plan)마다 올린 사진
   };
   const F = document.createElement('canvas'), fx = F.getContext('2d');        // 돌린 프레임
   const G = document.createElement('canvas'), gx = G.getContext('2d', { willReadFrequently: true });  // 인식용 작은 격자
@@ -28076,8 +28082,8 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       }
     } catch (err) { console.warn('[ar] plan', err); }
     if (!(P.L0 > 5)) { try { P.L0 = e.measures().length; } catch {} }
-    try { P.steps = (e.guide().st || []).map((x) => ({ ph: x.ph, t: x.t })); } catch {}
-    try { if (e.core && e.ready && e.core.arView) { const mv = e.core.arView(e.kind === 'pants' ? 'pants' : 'top'); if (mv) { P.mesh = meshPrep(mv); P.L0 = P.mesh.L; } } } catch (err) { console.warn('[ar] mesh plan', err); }
+    try { P.steps = (e.guide().st || []).map((x) => ({ ph: x.ph, t: x.t, d: x.d || '', tag: stepTag(x.t) })); } catch {}
+    try { if (e.core && e.ready && e.core.arView) { const mv = e.core.arView(e.kind === 'pants' ? 'pants' : 'top'); if (mv) { P.mesh = meshPrep(mv, e.kind === 'pants' ? 3 : 2); P.L0 = P.mesh.L; } } } catch (err) { console.warn('[ar] mesh plan', err); }
     P.any = (P.mesh ? P.mesh.cuts.length + P.mesh.nRem : 0) + P.hems.length + P.tops.length + P.marks.length + P.offs.length + (P.sleeve ? 1 : 0) + (P.neck ? 1 : 0) + (P.take ? 1 : 0) > 0;
     return P;
   }
@@ -28086,7 +28092,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
      3D 편집기(rwMeshCore)가 정점마다 계산한 잘림 값(>0 = 잘려 나감, 고친 패턴의 빨간 선 · 회색 천과 같은 값)을
      원래 옷(고치기 전) 3D를 정면에서 본 모습으로 옮기고, 그 모습을 사진 속 옷 외곽에 맞춰(가로 · 세로 따로 늘임 + 겹침이 가장 큰 자리) 겹쳐요.
      세로는 실제 길이 그대로라 cm가 맞고, 가로는 펼친 옷이 3D 모습보다 넓어서(통이 납작해짐) 사진에 맞춰 늘여요. */
-  function meshPrep(mv) {
+  // 12-16: 만드는 법 단계 ↔ 화면의 선 (단계를 누르면 그 단계에 쓰는 선만 밝게)
+  function stepTag(t) { t = String(t || ''); return /밑단|기장/.test(t) ? 'hem' : /허리/.test(t) ? 'waist' : /소매/.test(t) ? 'sleeve' : /목/.test(t) ? 'neck' : /통|옆선|안솔기/.test(t) ? 'side' : null; }
+  function meshPrep(mv, fold) {   // fold: 밑단 접단(cm) — 3D에서 잘린 경계는 '완성선'이고, 자를 선은 그보다 fold cm 아래
     const P = mv.P, nV = P.length / 3, F = mv.F || Uint32Array.from({ length: nV }, (_, i) => i), C = mv.cut, RES = 0.005;   // 0.5cm 칸
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let v = 0; v < nV; v++) { const x = P[v * 3], y = P[v * 3 + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const qw = Math.ceil((x1 - x0) / RES) + 1, qh = Math.ceil((y1 - y0) / RES) + 1, Q = new Uint8Array(qw * qh), R = new Uint8Array(qw * qh), cuts = [];
@@ -28117,7 +28125,12 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       let len = 0; for (let k = 1; k < L.length; k++) len += Math.hypot(L[k][0] - L[k - 1][0], L[k][1] - L[k - 1][1]); if (len > 0.015) lines.push(L);
     }
     const rows = [...String(mv.rows || '').matchAll(/<span>(.*?)<\/span><span>(.*?)<\/span>/g)].map((m) => [m[1], m[2]]);
-    return { Q, R, qw, qh, x0, y1, RES, nQ, nRem, cuts: lines, rows, L: (y1 - y0) * 100 };
+    // 아래쪽(밑단 · 바지 밑단) 가로 선은 완성선 → 접단만큼 아래 줄을 자를 선으로, 그 사이 띠는 '접어 올릴 천'
+    const nf = Math.max(1, Math.round((fold || 0) / 100 / RES)), FD = new Uint8Array(qw * qh), Rc = R.slice(), low = (yy) => yy < y0 + 0.4 * (y1 - y0);
+    const hems = lines.map((L) => { const xs = L.map((q) => q[0]), ys = L.map((q) => q[1]), my = ys.reduce((a, b) => a + b, 0) / ys.length; return low(my) && Math.max(...ys) - Math.min(...ys) < 0.5 * (Math.max(...xs) - Math.min(...xs) + 0.01); });
+    if (fold && hems.some(Boolean)) for (let i = 0; i < qw; i++) { let k = -1; for (let j = 1; j < qh; j++) { const c = j * qw + i, up = (j - 1) * qw + i;
+      if (Q[c] && R[c] && Q[up] && !R[up] && low(y1 - j * RES)) k = 0; if (k >= 0 && R[c]) { if (k < nf) { FD[c] = 1; Rc[c] = 0; } k++; } else k = -1; } }
+    return { Q, R: Rc, FD, qw, qh, x0, y1, RES, nQ, nRem, cuts: lines, hems, fold: fold || 0, rows, L: (y1 - y0) * 100 };
   }
   // 사진 속 옷(격자 마스크) ↔ 3D 앞모습: gx = ox + sx·(x − x0), gy = oy + sy·(y1 − y)  (단위: 격자 칸 / m)
   function meshFit(det, M, box, refine) {
@@ -28146,13 +28159,14 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       for (let y = yc + 1; y <= box.y1; y++) for (let x = box.x0; x <= box.x1; x++) if ((x < split) === (side < 0) && on(x, y)) { pts.push([x + 0.5, y + 0.5]); n++; mx += x + 0.5; my += y + 0.5; }
       if (n < 30) return null; mx /= n; my /= n; for (const [x, y] of pts) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
       const a = 0.5 * Math.atan2(2 * sxy, sxx - syy); let e = [Math.cos(a), Math.sin(a)]; if (e[1] < 0) e = [-e[0], -e[1]]; if (e[1] < 0.5) return null;   // 다리가 옆으로 누우면 믿지 않아요
-      const r = runs(yc + 1).filter(([p, q]) => ((p + q) / 2 < split) === (side < 0)); const piv = r.length ? [(r[0][0] + r[0][1]) / 2, yc + 1.5] : [mx - e[0] * (my - yc) / e[1], yc + 1.5];
-      legs.push({ side, ang: Math.atan2(e[0], e[1]), piv });
+      legs.push({ side, ang: Math.atan2(e[0], e[1]), at: (y) => { const r = runs(Math.round(y)).filter(([p, q]) => ((p + q) / 2 < split) === (side < 0)); return r.length ? (r[0][0] + r[0][1]) / 2 : mx + e[0] * (y - my) / e[1]; } });
     }
     return { yc, split, legs };
   }
   function legWarp(mk, inQ, gw, gh, box) {
     const A = legsOf((x, y) => !!mk[y * gw + x], gw, gh, box), B = legsOf(inQ, gw, gh, box); if (!A || !B) return null;
+    // 12-16: 회전 중심은 두 쪽 모두 같은 높이(가랑이가 더 낮게 잡힌 쪽 바로 아래) — 높이를 옮기면 선이 위아래로 밀려요. 가로만 그 높이의 다리 가운데로
+    const yp = Math.max(A.yc, B.yc) + 1.5; for (const W of [A, B]) for (const l of W.legs) l.piv = [l.at(yp), yp];
     const rot = (p, c, t) => { const co = Math.cos(t), si = Math.sin(t), dx = p[0] - c[0], dy = p[1] - c[1]; return [c[0] + co * dx + si * dy, c[1] - si * dx + co * dy]; };
     const blend = (y, yc) => { const w = Math.max(0, Math.min(1, (y - (yc - 2)) / 8)); return w * w * (3 - 2 * w); };
     const fwd = (p) => { const leg = B.legs[p[0] < B.split ? 0 : 1], to = A.legs[p[0] < B.split ? 0 : 1], w = blend(p[1], B.yc); if (!w) return p;
@@ -28170,11 +28184,17 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     // 12-16: 바지 다리를 벌려 놓으면 3D 앞모습(다리가 거의 나란함)과 각도가 달라요 → 다리마다 3D 다리 축을 사진 다리 축으로 돌려 맞춰요
     const LW = P.kind === 'pants' && !S.adj && mk ? legWarp(mk, (gx, gy) => inM(M.Q, gx, gy), gw, gh, box) : null;
     const toG = LW ? (p) => LW.fwd(toG0(p)) : toG0;
-    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { if (mk && !mk[gy * gw + gx]) continue; const q = LW ? LW.inv([gx + 0.5, gy + 0.5]) : [gx + 0.5, gy + 0.5]; if (inM(M.R, q[0] - 0.5, q[1] - 0.5)) rem[gy * gw + gx] = 1; }
-    const prims = M.cuts.map((L) => ({ kind: 'cut', pts: L.map(toG) })).sort((p, q) => q.pts.length - p.pts.length);
-    if (prims.length) prims[0].label = '자를 선 (고친 패턴과 같은 선)';
+    const fold = new Uint8Array(gw * gh);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { if (mk && !mk[gy * gw + gx]) continue; const q = LW ? LW.inv([gx + 0.5, gy + 0.5]) : [gx + 0.5, gy + 0.5]; if (inM(M.R, q[0] - 0.5, q[1] - 0.5)) rem[gy * gw + gx] = 1; else if (inM(M.FD, q[0] - 0.5, q[1] - 0.5)) fold[gy * gw + gx] = 1; }
+    const prims = []; let gl = false, cl = false, ol = false;
+    M.cuts.forEach((L, i) => {
+      if (M.hems[i] && M.fold) {   // 밑단: 완성선(그을 선) + 접단만큼 아래 자를 선
+        prims.push({ kind: 'gold', tag: 'hem', pts: L.map(toG), label: gl ? null : '그을 선 · 완성선 (여기서 접어 올려요)' });
+        prims.push({ kind: 'cut', tag: 'hem', pts: L.map((q) => toG([q[0], q[1] - M.fold / 100])), label: cl ? null : `자를 선 · 그을 선에서 ${M.fold}cm 아래` }); gl = cl = true;
+      } else { prims.push({ kind: 'cut', tag: L.reduce((a, q) => a + q[1], 0) / L.length > M.y1 - 0.2 ? 'waist' : null, pts: L.map(toG), label: ol ? null : '자를 선 (고친 패턴과 같은 선)' }); ol = true; }
+    });
     const bx = { x0: Math.round(T.ox), y0: Math.round(T.oy), x1: Math.round(T.ox + T.sx * M.qw * M.RES) - 1, y1: Math.round(T.oy + T.sy * M.qh * M.RES) - 1 };
-    return { prims, rem, gw, gh, box: bx, ppc: T.sy / 100, dims: [], iou: T.iou };
+    return { prims, rem, fold, gw, gh, box: bx, ppc: T.sy / 100, dims: [], iou: T.iou };
   }
 
   /* ---------- 옷 찾기 (작은 격자에서) ---------- */
@@ -28380,7 +28400,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     for (const h of P.hems) {
       const yf = y1 - h.fin * ppc, yc = y1 - h.cut * ppc;
       if (h.cut > 0.05) { remRows(yc, y1); hline(yc, 'cut', `자를 선 · 밑단에서 ${fmt(h.cut)}`); }
-      hline(yf, 'gold', `${h.lab} 완성선 · ${fmt(h.fin)} 올림`);
+      hline(yf, 'gold', `그을 선 · ${h.lab} 완성선 (${fmt(h.fin)} 올림, 여기서 접어요)`);
       const rr = lineRuns(yf); if (rr.length) { const x = rr[0][0] - 3; dims.push({ pts: [[x, y1 + 1], [x, yf]], text: fmt(h.fin) }); }
     }
     // 윗단 (위에서 잰 거리)
@@ -28447,6 +28467,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
         if (Lp.length > 2) { prims.push({ kind: 'sew', pts: Lp, label: `새 옆선 · 안쪽 ${fmt(P.take)}` }); prims.push({ kind: 'sew', pts: Rp, label: null }); }
       }
     }
+    for (const p of prims) if (!p.tag) p.tag = p.kind === 'sew' ? 'side' : /소매/.test(p.label || '') ? 'sleeve' : /넥/.test(p.label || '') ? 'neck' : /위에서|허리|윗단/.test(p.label || '') ? 'waist' : 'hem';
     return { prims, rem, gw, gh, box, ppc, dims };
   }
 
@@ -28473,9 +28494,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   }
   function geoTilted(det, P, t) {   // 세운 격자에서 계산 → 원래 격자로
     const up = upright(det, t); if (!up.det.ok) return null; const ub = up.det.box;
-    const g = P.mesh ? meshGeometry(up.det, P, ub) : geometry(up.det, P, ub), gw = det.GW, gh = det.GH, rem = new Uint8Array(gw * gh);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const [u, v] = up.fwd(x + 0.5, y + 0.5), ui = Math.floor(u), vi = Math.floor(v); if (ui >= 0 && vi >= 0 && ui < up.D && vi < up.D && g.rem[vi * up.D + ui]) rem[y * gw + x] = 1; }
-    return { ...g, prims: g.prims.map((p) => ({ ...p, pts: p.pts.map(up.back) })), dims: (g.dims || []).map((d) => ({ ...d, pts: d.pts.map(up.back) })), rem, gw, gh, box: det.box, edge: outline(up.det, ub).map(up.back), tilt: t };
+    const g = P.mesh ? meshGeometry(up.det, P, ub) : geometry(up.det, P, ub), gw = det.GW, gh = det.GH, rem = new Uint8Array(gw * gh), fold = g.fold ? new Uint8Array(gw * gh) : null;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const [u, v] = up.fwd(x + 0.5, y + 0.5), ui = Math.floor(u), vi = Math.floor(v); if (ui >= 0 && vi >= 0 && ui < up.D && vi < up.D) { if (g.rem[vi * up.D + ui]) rem[y * gw + x] = 1; if (fold && g.fold[vi * up.D + ui]) fold[y * gw + x] = 1; } }
+    return { ...g, fold, prims: g.prims.map((p) => ({ ...p, pts: p.pts.map(up.back) })), dims: (g.dims || []).map((d) => ({ ...d, pts: d.pts.map(up.back) })), rem, gw, gh, box: det.box, edge: outline(up.det, ub).map(up.back), tilt: t };
   }
 
   /* ---------- 그리기 ---------- */
@@ -28581,6 +28602,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     c.fillStyle = '#ffe2b3'; c.fillText(d.text, m[0], m[1] + 0.5); c.restore();
   }
 
+  const stepOff = (tag) => { const P = S.plans[S.pi], st = P && S.step >= 0 ? P.steps[S.step] : null; return !!(st && st.tag && tag && st.tag !== tag); };   // 고른 단계와 상관없는 선은 흐리게
   function draw() {
     S.raf = requestAnimationFrame(draw);
     if (!grabFrame()) return;
@@ -28611,6 +28633,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     if (lost) msg('옷 전체가 화면에 들어오게 비춘 뒤, 화면에서 옷을 한 번 눌러 주세요');
     else if (!P.any) msg('이 옷은 길이나 모양을 바꾼 곳이 없어서 자를 선이 없어요');
     else if (S.adj) msg('네 모서리를 끌어 옷 맨 위와 맨 아래에 맞춰 주세요');
+    else if (S.step >= 0 && P.steps[S.step]) msg(`${S.step + 1}단계 · ${P.steps[S.step].t}${P.steps[S.step].d ? ' — ' + P.steps[S.step].d : ''}`);
     else if (!aiOn && !S.frozen && !S.aiMsg) msg('선이 옷과 안 맞으면 화면에서 옷을 한 번 눌러 주세요 (AI가 옷을 찾아요)');
     else msg('');
     status(lost ? 'find' : S.aiMsg ? 'ai' : S.frozen ? 'lock' : S.adj ? 'adj' : aiOn ? 'aiok' : 'live');
@@ -28647,6 +28670,10 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     for (let x = -HS.height + off; x < HS.width; x += 11) { hsx.moveTo(x, HS.height); hsx.lineTo(x + HS.height, 0); } hsx.stroke();
     hsx.globalCompositeOperation = 'source-over';
     c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = al; c.drawImage(HS, 0, 0, v.cw, v.ch); c.restore();
+    // 접어 올릴 천 (그을 선 ~ 자를 선 사이): 옅은 금색
+    if (geo.fold) { HM.width = geo.gw; HM.height = geo.gh; const im3 = hx.createImageData(geo.gw, geo.gh); let any = 0; for (let i = 0; i < geo.fold.length; i++) if (geo.fold[i]) { im3.data[i * 4 + 3] = 255; any = 1; }
+      if (any) { hx.putImageData(im3, 0, 0); hsx.clearRect(0, 0, HS.width, HS.height); hsx.drawImage(HM, tl[0], tl[1], gwS, ghS); hsx.globalCompositeOperation = 'source-in'; hsx.fillStyle = 'rgba(240,184,103,.28)'; hsx.fillRect(0, 0, HS.width, HS.height); hsx.globalCompositeOperation = 'source-over';
+        c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * (S.step >= 0 && stepOff('hem') ? 0.25 : 1); c.drawImage(HS, 0, 0, v.cw, v.ch); c.restore(); } }
     // 옷 테두리
     if (geo.edge && geo.edge.length > 8) { const e = geo.edge.map(toScr); e.push(e[0]); neon(c, e, 'edge', now, al); }
     // 처음 잡았을 때 위에서 아래로 훑는 빛
@@ -28667,13 +28694,13 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     // 선들 (차례로 켜지게)
     const taken = [];
     geo.prims.forEach((p, i) => {
-      const a = Math.max(0, Math.min(1, (age - 250 - i * 90) / 400)); if (!a) return;
+      const a = Math.max(0, Math.min(1, (age - 250 - i * 90) / 400)) * (stepOff(p.tag) ? 0.2 : 1); if (!a) return;
       const pts = p.pts.map(toScr); neon(c, pts, p.kind, now, a);
       if ((p.kind === 'gold' || p.kind === 'cut') && pts.length === 2) { if (p.kind === 'gold') ticks(c, pts[0], pts[1], ppcS, p.kind, a); notch(c, pts[0], p.kind, a); notch(c, pts[1], p.kind, a); }
     });
     for (const d of geo.dims || []) dim(c, { ...d, pts: d.pts.map(toScr) }, al);
     geo.prims.map((p, i) => {
-      const a = Math.max(0, Math.min(1, (age - 450 - i * 90) / 400)); if (!p.label || !a) return null;
+      const a = Math.max(0, Math.min(1, (age - 450 - i * 90) / 400)); if (!p.label || !a || stepOff(p.tag)) return null;
       const pts = p.pts.map(toScr); const at = p.lp === 'mid' ? pts[pts.length >> 1] : pts.reduce((m, q) => (q[0] > m[0] ? q : m));
       return { p, a, at };
     }).filter(Boolean).sort((u, w) => u.at[1] - w.at[1]).forEach(({ p, a, at }) => label(c, p.label, at[0], at[1], p.kind, taken, a));
@@ -28744,10 +28771,11 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const steps = P ? P.steps : [];
     const mrows = P && P.mesh ? P.mesh.rows.filter((r) => !/오차/.test(r[0])) : [];   // 12-11: 3D 스캔 옷은 '고친 패턴' 표를 그대로
     $('#arSteps').innerHTML = (mrows.length ? `<h4>고친 곳 (고친 패턴과 같아요)</h4><ol>${mrows.map((r) => `<li><span>${r[0]}</span>${r[1]}</li>`).join('')}</ol>` : '')
-      + (steps.length ? `<h4>작업 순서 ${steps.length}단계</h4><ol>${steps.map((s) => `<li><span>${s.ph}</span>${s.t}</li>`).join('')}</ol>` : '');
+      + (steps.length ? `<h4>만드는 법 ${steps.length}단계 · 누르면 그 단계 선만 보여요</h4><ol class="ar-stepl">${steps.map((s, k) => `<li data-k="${k}" class="${S.step === k ? 'on' : ''}"><span>${s.ph}</span>${s.t}${S.step === k && s.d ? `<small>${s.d}</small>` : ''}</li>`).join('')}</ol>` : '');
     $('#arSteps').hidden = !steps.length && !mrows.length; $('#arSteps').classList.toggle('fold', innerWidth < 700);
   }
-  $('#arSteps').addEventListener('click', (e) => { if (e.target.tagName === 'H4') $('#arSteps').classList.toggle('fold'); });
+  $('#arSteps').addEventListener('click', (e) => { if (e.target.tagName === 'H4') { $('#arSteps').classList.toggle('fold'); return; }
+    const li = e.target.closest('li[data-k]'); if (!li) return; const k = +li.dataset.k; S.step = S.step === k ? -1 : k; renderPlan(); });
 
   /* ---------- 열기 / 닫기 ---------- */
   async function open() {
