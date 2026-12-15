@@ -28229,25 +28229,30 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     }
     const mask = new Uint8Array(N);
     for (let i = 0; i < N; i++) if (lab[i] === best && best) mask[i] = 1;
-    const r = finish(mask, GW, GH); r.a4 = a4Of(blobs.filter((b) => b.id !== best), mR, mG, mB); return r;
+    const r = finish(mask, GW, GH); r.a4 = a4Of(blobs.filter((b) => b.id !== best), lab); return r;
   }
   /* 12-16: 옷 옆에 놓은 A4 용지(21 × 29.7cm)로 cm 맞추기 — 줄자로 잴 필요 없이.
      옷이 아닌 덩어리 중 바닥과 다른 색 · 화면 가장자리에 안 닿음 · 직사각형(넓이가 주성분 길이의 곱과 거의 같음) · 긴 변 : 짧은 변 ≈ 1.41.
      직사각형은 축 방향 분산 = 길이²/12 이라 기울어져 놓여도 두 변 길이를 그대로 알아요. 화면 세로 방향의 칸/cm를 써요 (카메라가 비스듬하면 가로 · 세로가 달라서) */
-  function a4Of(blobs, mR, mG, mB) {
+  function a4Of(blobs, lab) {
     let best = null;
     for (const b of blobs) {
       if (b.edge || b.n < GW * 0.6) continue;
-      const mx = b.sx / b.n, my = b.sy / b.n, vxx = b.sxx / b.n - mx * mx, vyy = b.syy / b.n - my * my, vxy = b.sxy / b.n - mx * my;
-      const tr = vxx + vyy, dt = Math.sqrt(Math.max(0, (vxx - vyy) ** 2 / 4 + vxy * vxy)), l1 = tr / 2 + dt, l2 = tr / 2 - dt; if (l2 <= 0) continue;
-      const Ll = Math.sqrt(12 * l1 + 1), Ls = Math.sqrt(12 * l2 + 1), ar = Ll / Ls, fill = b.n / (Ll * Ls);
-      if (ar < 1.25 || ar > 1.6 || fill < 0.85 || fill > 1.12) continue;
-      const a = 0.5 * Math.atan2(2 * vxy, vxx - vyy), e1y = Math.abs(Math.sin(a)), e2y = Math.abs(Math.cos(a));   // e1: 긴 변 방향
-      const ppcY = (e1y * Ll / 29.7 + e2y * Ls / 21) / (e1y + e2y), ppcX = (e2y * Ll / 29.7 + e1y * Ls / 21) / (e1y + e2y);
-      if (!best || b.n > best.n) best = { n: b.n, ppcY, ppcX, cx: mx + 0.5, cy: my + 0.5, Ll, Ls, ang: a };
+      // 넓이가 가장 작은 둘레 직사각형(1° 간격으로 돌려 보기) = 종이 네 변. 그림자 · 잡음 몇 칸에 덜 흔들려요
+      const pts = []; for (let i = 0; i < lab.length; i++) if (lab[i] === b.id) pts.push([i % GW + 0.5, ((i / GW) | 0) + 0.5]);
+      let rb = null; for (let k = 0; k < 90; k++) { const a = k * Math.PI / 180, co = Math.cos(a), si = Math.sin(a); let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+        for (const [x, y] of pts) { const u = x * co + y * si, v = -x * si + y * co; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+        const A = (u1 - u0 + 1) * (v1 - v0 + 1); if (!rb || A < rb.A) rb = { A, a, w: u1 - u0 + 1, h: v1 - v0 + 1, c: [(u0 + u1) / 2, (v0 + v1) / 2] }; }
+      const long = Math.max(rb.w, rb.h), short = Math.min(rb.w, rb.h), ar = long / short, fill = b.n / rb.A;
+      if (ar < 1.25 || ar > 1.6 || fill < 0.85) continue;
+      const ang = rb.w >= rb.h ? rb.a : rb.a + Math.PI / 2, e1y = Math.abs(Math.sin(ang)), e2y = Math.abs(Math.cos(ang));   // ang: 긴 변 방향
+      const ppcY = (e1y * long / 29.7 + e2y * short / 21) / (e1y + e2y), ppcX = (e2y * long / 29.7 + e1y * short / 21) / (e1y + e2y);
+      const co = Math.cos(rb.a), si = Math.sin(rb.a), cx = rb.c[0] * co - rb.c[1] * si, cy = rb.c[0] * si + rb.c[1] * co;
+      if (!best || b.n > best.n) best = { n: b.n, ppcY, ppcX, cx, cy, Ll: long, Ls: short, ang };
     }
     return best;
   }
+
   /* 마스크 → 옷 범위. 폭이 가장 넓은 줄의 18%도 안 되는 줄(행거 태그, 끈, 실밥)은 길이 재기에서 빼요 */
   function finish(mask, gw, gh) {
     const cnt = new Int32Array(gh); let area = 0;
