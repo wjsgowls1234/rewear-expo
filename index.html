@@ -13430,10 +13430,11 @@ function apply() {
   setRing(ringsNew[0], new THREE.Vector3(0, 1, 0), y0 + d + 0.0005, 0);
   ringsNew[0].visible = ringsOld[0].visible = d > 0;
   AU.uSL.value = sl ? 1 : 0; AU.uCx.value = cx;
-  const nk = NECK && (S.nf > 0 || S.nb > 0 || S.nx > 0);
+  const nk = NECK && (S.nf > 0 || S.nb > 0 || S.nx > 0 || S.ns > 0);
+  const nkF = S.nf > 0 || S.nx > 0 || S.ns > 0, nkB = S.nb > 0 || S.nx > 0;   // 혜진 12-16: 뒤 목만 파면 앞 목선(스캔한 V넥)은 그대로 · 전: 앞도 둥글게 잘려서 뒤 목 조절이 앞에 나타났어요
   AU.uNK.value = nk ? 1 : 0;
   if (NECK) {
-    AU.uNW.value = NECK.w + S.nx / 100; AU.uNYP.value = NECK.yNP; AU.uNYF.value = NECK.yF - S.nf / 100; AU.uNYB.value = NECK.yB - S.nb / 100; AU.uNZc.value = NECK.zc;
+    AU.uNW.value = NECK.w + S.nx / 100; AU.uNYP.value = NECK.yNP; AU.uNYF.value = nkF ? NECK.yF - S.nf / 100 : 1e3; AU.uNYB.value = nkB ? NECK.yB - S.nb / 100 : 1e3;   // 1e3 = 그쪽은 자르지 않아요 AU.uNZc.value = NECK.zc;
     const nl = nk ? neckRing(neckLine) : 0; neckLine.visible = !!nk;
     $m('#neck').textContent = nk ? `${(NECK.len * 100).toFixed(1)} → ${(nl * 100).toFixed(1)} cm` : `${(NECK.len * 100).toFixed(1)} cm`;
     $m('#nfv').textContent = S.nf.toFixed(1); $m('#nbv').textContent = S.nb.toFixed(1); $m('#nxv').textContent = S.nx.toFixed(1);
@@ -14117,6 +14118,7 @@ function rebuildAll() {
   for (const e of order) e.build(ctxFor(e));
   for (const e of w) e.placeHandles();
   if (window.__afterBuild) window.__afterBuild();
+  try { if (UPC_ON) upcHideWorn(); } catch { /* 소품 미리보기 코드가 아직 안 읽힘 */ }   // 혜진 12-16: 소품 미리보기 중에 고치면 옷·아바타·조정 표시가 다시 나와 소품과 겹쳤어요
   updateHUD();
   if (document.body.classList.contains('welcoming')) welcomeBare(true);
 }
@@ -20244,7 +20246,7 @@ function w3Build() {
   });
 }
 function w3Frame() {                                          // 범위는 가만히 두고, 팝업에서 경고를 누를 때만 잠깐 깜빡여요
-  const on = LAST_FEAS.length > 0 && feasCanShow() && !document.body.classList.contains('welcoming'); W3.g.visible = on; if (!on) return;
+  const on = LAST_FEAS.length > 0 && feasCanShow() && !UPC_ON && !document.body.classList.contains('welcoming'); W3.g.visible = on; if (!on) return;
   const now = performance.now(), key = LAST_FEAS.map(feasKey).join('#') + '|' + worn().map((e) => e.id).join(',');
   if (key !== W3.key || now - W3.t > 600) { W3.key = key; W3.t = now; w3Build(); }
   for (const it of W3.items) { const fl = W3.flash && W3.flash.i === it.i && now - W3.flash.t < 1600, glow = fl ? 0.45 + 0.75 * Math.abs(Math.sin(now / 150)) : 1;
@@ -20491,10 +20493,23 @@ function buildItem3D() {
     g.computeVertexNormals(); add(uvScale(g, 3, 3)).scale.setScalar(1.6); }
   scene.add(G); UPC.g = G;
 }
+function upcBeforeShot(e) {   // 혜진 12-16: 설계서 '변환 전'은 스캔 사진이 아니라 3D 옷 그림 (고치기 전 모습)
+  if (WL_SHOTS[e.id]) return WL_SHOTS[e.id];
+  const was = UPC_ON, g = UPC.g, gv = g && g.visible; let u = null;
+  UPC_ON = false; if (g) g.visible = false;
+  try { u = wlShot(e.id); } catch (er) { console.warn('변환 전 그림', er); } finally { UPC_ON = was; if (g) g.visible = gv; if (was) upcHideWorn(); }
+  if (u) WL_SHOTS[e.id] = u; return u;
+}
+function upcHideWorn() {   // 소품 미리보기: 소품만 보여요 (옷 · 아바타 · 마네킹 · 조정 손잡이 · 장식 · 비교 화면 모두 숨김)
+  for (const e of Object.values(ENG)) e.setVisible(false); bodyMesh.visible = false; handlesG.visible = false;
+  if (typeof decoG !== 'undefined') decoG.visible = false; if (typeof manneq !== 'undefined') manneq.visible = false; if (CMP.g) CMP.g.visible = false;
+  try { cloG.visible = false; } catch { /* CLO 전 */ }
+  if (UPC.g) UPC.g.visible = true;
+}
 function setUpcycle(on) {
   if (on === UPC_ON) { if (on) buildItem3D(); return; }
   UPC_ON = on; if (typeof SIM !== 'undefined' && SIM.on) setDrape(false);
-  for (const e of worn()) e.setVisible(!on); bodyMesh.visible = !on && VIEW.body; handlesG.visible = !on; if (typeof decoG !== 'undefined') decoG.visible = !on; if (typeof manneq !== 'undefined' && on) manneq.visible = false;
+  if (on) upcHideWorn(); else { for (const e of worn()) e.setVisible(true); bodyMesh.visible = VIEW.body; handlesG.visible = true; if (typeof decoG !== 'undefined') decoG.visible = true; }
   if (on) { buildItem3D(); camPreset(25, 150, 100); controls.autoRotate = true; controls.autoRotateSpeed = 1.2; } else { if (UPC.g) { scene.remove(UPC.g); UPC.g = null; } controls.autoRotate = VIEW.spin; camPreset(20); rebuildAll(); }
   $('#simbar').hidden = on;
 }
@@ -20646,7 +20661,7 @@ function upcGuide() {
   if (pl.joined) steps.splice(Math.max(1, steps.findIndex((x) => x[0] === '재단') + 1), 0, ['봉제', '조각 이어 붙이기', `옷 조각이 작아 ${[...new Set(pl.pcs.filter((q) => /이음|이어 붙임/.test(q.label)).map((q) => q.label))].join(', ')}로 나눠 잘랐어요. 겉끼리 1cm로 이어 박고 시접을 갈라 다린 뒤, 이은 판을 한 장처럼 씁니다.`, 15 + 10 * pl.pcs.filter((q) => /이어 붙임/.test(q.label)).length]);
   const fab = e.s.fab[e.kind === 'skirt' ? 'yoke' : 'body'];
   let after = BLANK; try { renderer.render(scene, camera); const c = document.createElement('canvas'), src = renderer.domElement; c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.fillStyle = '#dfe7f0'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0); after = c.toDataURL('image/jpeg', 0.85); } catch { /* keep blank */ }   // on the editor's mat colour, not black
-  const before = e.it.thumb || BLANK, id = 'RW-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const before = upcBeforeShot(e) || e.it.thumb || BLANK, id = 'RW-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const sc = 3, svgs = pl.bins.map((b, i) => `<figure class="upc-lay"><svg viewBox="-2 -2 ${b.w * sc + 4} ${b.h * sc + 4}" role="img" aria-label="${escapeHTML(b.name)} 재단 배치"><rect x="0" y="0" width="${b.w * sc}" height="${b.h * sc}" class="upc-bin"/>${pl.res.placed[i].map((q) => `<rect x="${q.x * sc}" y="${q.y * sc}" width="${q.w * sc}" height="${q.h * sc}" class="upc-pc"/><text x="${(q.x + q.w / 2) * sc}" y="${(q.y + q.h / 2) * sc}" class="upc-lb" text-anchor="middle" dominant-baseline="middle">${q.label}</text>`).join('')}</svg><figcaption>${escapeHTML(b.name)} · ${b.w} × ${b.h}cm</figcaption></figure>`).join('');
   const feas = []; if (pl.res.miss.length) feas.push({ item: TT.n, lv: 'bad', t: `들어가지 않는 조각이 있어요: ${pl.res.miss.map((m) => `${m.label} ${m.w}×${m.h}cm`).join(', ')}`, fix: pl.maxScale ? `크기를 ${TT.params.map(([k2, l]) => `${l} ${pl.maxScale[k2]}cm`).join(' · ')}로 줄이거나, 원단 라이브러리에서 덧댈 원단을 고르세요.` : '원단 라이브러리에서 덧댈 원단을 고르세요.' });
   if (pl.joined) feas.push({ item: TT.n, lv: 'warn', t: '옷 조각이 작아 몇 조각은 이어 붙여 만들어요.', fix: '이음선이 보이는 패치워크가 돼요. 이음선 위치를 무늬에 맞추면 깔끔해요.' });
@@ -25344,7 +25359,7 @@ function defPoly(P, col) {   // 따라 그린 흠집: 꼭짓점을 몸통 표면
   defG.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })));
   defG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(V, true), Math.min(240, V.length * 3), 0.3, 6, true), new THREE.MeshBasicMaterial({ color: col })));
 }
-function defectsOn() { return DEFV.on && FL.on && FL.step === 6 && !(typeof SIM !== 'undefined' && SIM.on) && !!(FL.decon && FL.decon.defects && FL.decon.defects.length); }
+function defectsOn() { return DEFV.on && FL.on && FL.step === 6 && !UPC_ON && !(typeof SIM !== 'undefined' && SIM.on) && !!(FL.decon && FL.decon.defects && FL.decon.defects.length); }
 { const _rvDef = renderView; renderView = function () {
     const on = defectsOn();
     if (on) { const key = [HI, FL.decon.defects.length, worn().map((e) => e.id).join(','), S.tuck ? 1 : 0].join('|'); if (key !== DEFV.key) { DEFV.key = key; try { defectBuild(); } catch (e) { console.warn('defects', e); } } }
