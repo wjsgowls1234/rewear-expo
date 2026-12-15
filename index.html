@@ -28214,6 +28214,51 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       return [p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1])]; };
     return { fwd, inv, A, B };
   }
+  /* 12-16: 밑단은 사진 속 실제 밑단 가장자리에 맞춰요 — 다리를 벌리거나 옷이 기울어도, 3D · 상자와 상관없이.
+     아래 25% 줄에서 칸마다 가장 아래 옷 칸 = 밑단 가장자리. 끊긴 곳으로 나눠 덩어리(바지는 다리 둘, 그 밖은 가운데 하나)마다
+     양 끝 20%를 빼고 직선으로 맞춘 뒤, 그 직선에 수직으로(옷 안쪽) 완성 · 자를 · 박는 거리만큼 띄운 선을 옷 안쪽 구간만 그어요. */
+  function hemEdge(mk, gw, gh, box, kind) {
+    const H = box.y1 - box.y0 + 1, lo = box.y1 - H * 0.25, yb = new Float32Array(gw).fill(-1);
+    for (let x = box.x0; x <= box.x1; x++) for (let y = Math.min(gh - 1, box.y1 + 2); y >= lo; y--) if (mk[y * gw + x]) { yb[x] = y + 1; break; }
+    let runs = []; let a = -1; for (let x = box.x0; x <= box.x1 + 1; x++) { const v = x <= box.x1 && yb[x] >= 0; if (v && a < 0) a = x; if (!v && a >= 0) { if (x - a >= 4) runs.push([a, x - 1]); a = -1; } }
+    if (!runs.length) return [];
+    if (kind === 'pants') runs = runs.sort((p, q) => q[1] - q[0] - (p[1] - p[0])).slice(0, 2).sort((p, q) => p[0] - q[0]);
+    else { const c = (box.x0 + box.x1) / 2; runs = [runs.reduce((b, r) => (Math.abs((r[0] + r[1]) / 2 - c) < Math.abs((b[0] + b[1]) / 2 - c) ? r : b))]; }
+    return runs.map(([r0, r1]) => {
+      // 밑단은 완만한 곳(기울기 50° 아래), 다리 · 몸판 옆선은 가팔라요 → 완만한 칸이 가장 길게 이어진 구간만 밑단으로
+      const g = (x) => Math.abs(yb[Math.min(r1, x + 2)] - yb[Math.max(r0, x - 2)]) / Math.max(1, Math.min(r1, x + 2) - Math.max(r0, x - 2)) < 1.2;
+      let s0 = r0, s1 = r0 - 1, c0_ = -1; for (let x = r0; x <= r1 + 1; x++) { if (x <= r1 && g(x)) { if (c0_ < 0) c0_ = x; } else if (c0_ >= 0) { if (x - 1 - c0_ > s1 - s0) { s0 = c0_; s1 = x - 1; } c0_ = -1; } }
+      if (s1 - s0 < 3) { s0 = r0; s1 = r1; }
+      const w = r1 - r0 + 1, ws = s1 - s0 + 1, t0 = s0 + Math.floor(ws * 0.1), t1 = s1 - Math.floor(ws * 0.1); let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (let x = t0; x <= t1; x++) { const X = x + 0.5, Y = yb[x]; n++; sx += X; sy += Y; sxx += X * X; sxy += X * Y; }
+      const den = n * sxx - sx * sx, b = Math.abs(den) > 1e-6 ? Math.max(-1.2, Math.min(1.2, (n * sxy - sx * sy) / den)) : 0, c0 = (sy - b * sx) / n, l = Math.hypot(1, b);
+      const t = [1 / l, b / l], nr = [b / l, -1 / l], O = [(s0 + s1 + 1) / 2, c0 + b * (s0 + s1 + 1) / 2];   // nr: 옷 안쪽(위)
+      const d = (x, y) => (x - O[0]) * nr[0] + (y - O[1]) * nr[1], u = (x, y) => (x - O[0]) * t[0] + (y - O[1]) * t[1];
+      const line = (off) => {   // 가장자리에서 off칸 안쪽 직선 중 옷 안에 있는 가장 긴 구간
+        let best = null, cur = null; for (let s = -w; s <= w; s += 0.5) { const x = O[0] + t[0] * s + nr[0] * off, y = O[1] + t[1] * s + nr[1] * off, xi = Math.floor(x), yi = Math.floor(y);
+          const inn = xi >= 0 && yi >= 0 && xi < gw && yi < gh && !!mk[yi * gw + xi];
+          if (inn) { if (!cur) cur = [[x, y], [x, y]]; else cur[1] = [x, y]; } else if (cur) { if (!best || Math.hypot(cur[1][0] - cur[0][0], cur[1][1] - cur[0][1]) > Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1])) best = cur; cur = null; } }
+        if (cur && (!best || Math.hypot(cur[1][0] - cur[0][0], cur[1][1] - cur[0][1]) > Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1]))) best = cur;
+        return best && Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1]) > 1.5 ? best : null; };
+      return { O, t, nr, d, u, w, line };
+    });
+  }
+  // 밑단 선 · 잘라낼 곳 · 접어 올릴 천을 사진 밑단 기준으로 (h: { fin, cut } cm — 밑단에서 완성선 · 자를 선까지)
+  function hemPrims(E, h, ppc, lab, prims, dims, rem, fold, mk, gw, gh, kind) {
+    const fm = h.fin - h.cut;
+    E.forEach((e, i) => {
+      const G = e.line(h.fin * ppc); if (!G) return; const C = h.cut > 0.05 ? e.line(h.cut * ppc) : null, Sw = fm > 0.6 ? e.line((h.fin + fm - 0.5) * ppc) : null;
+      prims.push({ kind: 'gold', tag: 'hem', pts: G, label: i ? null : `그을 선 · 새 ${lab}선 (끝에서 ${r1(h.fin)}cm)` });
+      if (C) prims.push({ kind: 'cut', tag: 'hem', pts: C, label: i ? null : fm > 0.05 ? `자를 선 · 그을 선에서 ${r1(fm)}cm 아래` : `자를 선 · 끝에서 ${r1(h.cut)}cm` });
+      if (Sw) prims.push({ kind: 'sew', tag: 'hem', pts: Sw, label: i ? null : `박는 선 · ${r1(fm)}cm 접어 올린 뒤 ${kind === 'pants' ? '공그르기' : '박기'}` });
+      if (!i) { const g = [(G[0][0] + G[1][0]) / 2, (G[0][1] + G[1][1]) / 2], q = [g[0] - e.nr[0] * h.fin * ppc, g[1] - e.nr[1] * h.fin * ppc];
+        dims.push({ tag: 'hem', pts: [q, g], text: `${r1(h.fin)}cm 재기` }); if (C && fm > 0.05) dims.push({ tag: 'hem', pts: [g, [g[0] - e.nr[0] * fm * ppc, g[1] - e.nr[1] * fm * ppc]], text: `${r1(fm)}cm` }); }
+      const ua = Math.min(e.u(...G[0]), e.u(...G[1])) - 3, ub = Math.max(e.u(...G[0]), e.u(...G[1])) + 3, top = (h.fin + 4) * ppc;
+      const ys = Math.max(0, Math.floor(Math.min(e.O[1], G[0][1], G[1][1]) - top)), ye = Math.min(gh - 1, Math.ceil(Math.max(e.O[1], G[0][1], G[1][1]) + e.w));
+      for (let y = ys; y <= ye; y++) for (let x = 0; x < gw; x++) { const k = y * gw + x; if (!mk[k]) continue; const X = x + 0.5, Y = y + 0.5, uu = e.u(X, Y); if (uu < ua || uu > ub) continue; const dd = e.d(X, Y); if (dd >= top) continue;
+        if (dd < h.cut * ppc) { rem[k] = 1; if (fold) fold[k] = 0; } else { rem[k] = 0; if (fold) fold[k] = dd < h.fin * ppc ? 1 : 0; } }
+    });
+  }
   function meshGeometry(det, P, box) {
     const M = P.mesh, gw = det.GW, gh = det.GH, k = (S.mfit && S.mfit.det === det && S.mfit.adj === !!S.adj && S.mfit.bx === JSON.stringify(box)) ? S.mfit.T : null;
     const T = k || meshFit(det, M, box, !S.adj); S.mfit = { det, adj: !!S.adj, bx: JSON.stringify(box), T };
@@ -28226,7 +28271,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const fold = new Uint8Array(gw * gh);
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { if (mk && !mk[gy * gw + gx]) continue; const q = LW ? LW.inv([gx + 0.5, gy + 0.5]) : [gx + 0.5, gy + 0.5]; if (inM(M.R, q[0] - 0.5, q[1] - 0.5)) rem[gy * gw + gx] = 1; else if (inM(M.FD, q[0] - 0.5, q[1] - 0.5)) fold[gy * gw + gx] = 1; }
     const prims = [], dims = []; let gl = false, cl = false, ol = false;
+    const H0 = P.hems[0], EH = mk && H0 && H0.fin > 0.05 ? hemEdge(mk, gw, gh, box, P.kind) : null;
     M.cuts.forEach((L, i) => {
+      if (M.hems[i] && EH && EH.length && !(P.kind === 'top' && L.reduce((a, q) => a + q[1], 0) / L.length > M.y1 - 0.55 * (M.L / 100))) return;   // 밑단은 아래에서 사진 기준으로
       if (M.hems[i]) {   // 접어 마감: 완성선(그을 선) + 접단만큼 바깥 자를 선
         const tag = P.kind === 'top' && L.reduce((a, q) => a + q[1], 0) / L.length > M.y1 - 0.55 * (M.y1 - (M.y1 - M.L / 100)) ? 'sleeve' : 'hem';
         const G0 = L.map(toG), C0 = M.offs[i].map(toG), ppc = T.sy / 100, fin = tag === 'sleeve' ? P.sleeve && P.sleeve.fin : P.hems[0] && P.hems[0].fin, m = G0.length >> 1;
@@ -28238,6 +28285,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
         gl = cl = true;
       } else { prims.push({ kind: 'cut', tag: L.reduce((a, q) => a + q[1], 0) / L.length > M.y1 - 0.2 ? 'waist' : null, pts: L.map(toG), label: ol ? null : '자를 선 (고친 패턴과 같은 선)' }); ol = true; }
     });
+    if (EH && EH.length) hemPrims(EH, { fin: H0.fin, cut: Math.max(0, H0.fin - M.fold) }, T.sy / 100, '밑단', prims, dims, rem, fold, mk, gw, gh, P.kind);
     const bx = { x0: Math.round(T.ox), y0: Math.round(T.oy), x1: Math.round(T.ox + T.sx * M.qw * M.RES) - 1, y1: Math.round(T.oy + T.sy * M.qh * M.RES) - 1 };
     return { prims, rem, fold, gw, gh, box: bx, ppc: T.sy / 100, dims, iou: T.iou };
   }
@@ -28347,7 +28395,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const hline = (yy, kind, label) => { for (const [a, b] of lineRuns(yy)) { prims.push({ kind, pts: [[a, yy], [b, yy]], label }); label = null; } };
     const remRows = (fromY, toY, filt) => { for (let y = Math.max(y0, Math.ceil(fromY)); y <= Math.min(y1, Math.floor(toY)); y++) { const rr = lineRuns(y); for (const [a, b] of rr) for (let x = a; x < b; x++) if (!filt || filt(x, y)) rem[y * gw + x] = 1; } };
     // 밑단 (아래에서 잰 거리)
-    for (const h of P.hems) {
+    const EH = M && P.hems.length ? hemEdge(M, gw, gh, box, P.kind) : null;
+    if (EH && EH.length) for (const h of P.hems) hemPrims(EH, h, ppc, h.lab || '밑단', prims, dims, rem, null, M, gw, gh, P.kind);
+    else for (const h of P.hems) {
       const yf = y1 - h.fin * ppc, yc = y1 - h.cut * ppc;
       if (h.cut > 0.05) { remRows(yc, y1); hline(yc, 'cut', `자를 선 · 밑단에서 ${fmt(h.cut)}`); }
       hline(yf, 'gold', `그을 선 · ${h.lab} 완성선 (${fmt(h.fin)} 올림, 여기서 접어요)`);
@@ -28469,6 +28519,13 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     return true;
   }
 
+  // 12-16: 옷이 그대로면 인식 결과도 그대로 — 상자가 한 칸 안쪽으로만 흔들리고 옷 칸이 2% 미만으로만 바뀌었으면 카메라 잡음으로 보고 앞 결과를 계속 써요
+  function same(a, b) {
+    if (!a || !b || !a.ok || !b.ok || a.GW !== b.GW || a.GH !== b.GH || a.alpha !== b.alpha) return false;
+    const p = a.box, q = b.box; if (Math.max(Math.abs(p.x0 - q.x0), Math.abs(p.x1 - q.x1), Math.abs(p.y0 - q.y0), Math.abs(p.y1 - q.y1)) > 1) return false;
+    let d = 0, n = 0; for (let i = 0; i < a.mask.length; i++) { if (a.mask[i]) n++; if (a.mask[i] !== b.mask[i]) d++; }
+    return d < n * 0.02;
+  }
   function smooth(geo) {
     const p = S.prev; S.prev = geo;
     if (!p || p.prims.length !== geo.prims.length) return geo;
@@ -28560,7 +28617,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     fit(); const v = S.view, now = performance.now();
     if (!S.frozen && now - S.lastDet > DET_MS) {
       S.lastDet = now; const det = detect();
-      if (det) {
+      if (det && !same(S.det, det)) {
         if (det.ok && !(S.det && S.det.ok)) S.scanT = now;
         S.det = det;
         if (!S.adj) { if (det.ok) S.box = { ...det.box }; }
