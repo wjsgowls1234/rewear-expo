@@ -27995,6 +27995,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 #arG .ar-leg i{display:inline-block;width:24px;height:0;margin-right:8px;vertical-align:middle}
 #arG .ar-leg .g{border-top:3px solid #e0ad6c}
 #arG .ar-leg .c{border-top:3px dashed #c8402a}
+#arG .ar-leg .s{border-top:2px dotted #e2b257}
 #arG .ar-leg .f{height:12px;border-radius:2px;background:rgba(240,184,103,.45)}
 #arG .ar-leg .h{height:12px;border-radius:2px;background:repeating-linear-gradient(135deg,#c8402a 0 1.5px,transparent 1.5px 5px)}
 #arG .ar-leg small{font-size:12px;color:#5b6782}
@@ -28010,6 +28011,8 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 #arG .ar-stepl li:hover{background:rgba(31,47,82,.06)}
 #arG .ar-stepl li.on{background:#1f2f52;color:#fff}
 #arG .ar-stepl li.on span{background:#e0ad6c;color:#1f2f52}
+#arG .ar-acts{margin:6px 0 2px;padding-left:18px;display:grid;gap:3px;font-size:12.5px;line-height:1.45;color:#e4dbc9;list-style:decimal}
+#arG .ar-acts li{padding:0;margin:0;cursor:inherit;background:none!important}
 #arG .ar-stepl li small{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#e4dbc9}
 #arG .ar-bar{flex:none;height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 16px;background:rgba(251,249,244,.92);box-shadow:0 -2px 14px rgba(31,47,82,.08)}
 #arG .ar-bar #arClose{justify-self:start}
@@ -28029,7 +28032,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     <button type="button" class="ar-pri" id="arFreeze">선 고정</button>
     <button type="button" class="ar-sw" id="arAdj" role="switch" aria-checked="false">직접 맞추기</button>
     <div class="ar-once"><button type="button" class="ar-b2" id="arRot">화면 돌리기</button><button type="button" class="ar-b2" id="arCam">카메라 바꾸기</button><button type="button" class="ar-b2 wide" id="arSave">지금 화면 저장</button></div>
-    <div class="ar-leg"><div><i class="g"></i>그을 선 (완성선 · 여기서 접어요)</div><div><i class="c"></i>자를 선 (시접만큼 아래)</div><div><i class="f"></i>접어 올릴 천</div><div><i class="h"></i>잘라낼 곳</div><small>선은 대략 위치예요. 자르기 전에 줄자로 한 번 더 재 주세요</small></div>
+    <div class="ar-leg"><div><i class="g"></i>그을 선 (완성선 · 여기서 접어요)</div><div><i class="c"></i>자를 선 (시접만큼 아래)</div><div><i class="f"></i>접어 올릴 천</div><div><i class="s"></i>박는 선</div><div><i class="h"></i>잘라낼 곳</div><small>선은 대략 위치예요. 자르기 전에 줄자로 한 번 더 재 주세요</small></div>
     <div class="ar-steps" id="arSteps"></div>
   </aside>
 </div>
@@ -28039,13 +28042,13 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   const $ = (q) => W.querySelector(q);
   const cv = $('canvas.ar-cv'), cx = cv.getContext('2d');
   const msg = (t) => { const m = $('#arMsg'); if (m.textContent !== (t || '')) m.textContent = t || ''; };
-  const ST = { live: ['인식 중', '#e0ad6c'], lock: ['선 고정', '#1f2f52'], adj: ['직접 맞추는 중', '#e0ad6c'], find: ['옷 찾는 중', '#e0553a'], ai: ['AI로 다듬는 중', '#e0ad6c'], aiok: ['AI 외곽', '#1f2f52'], off: ['', ''] };
-  const status = (k) => { const e = $('#arSt'); if (k === 'ai' && S.aiMsg) ST.ai[0] = S.aiMsg; if (e.dataset.k === k && e.textContent === ST[k][0]) return; e.dataset.k = k; e.textContent = ST[k][0]; e.hidden = !ST[k][0]; e.className = 'ar-st ' + (k === 'ai' ? 'live' : k); e.style.setProperty('--d', ST[k][1]); };
+  const ST = { live: ['인식 중', '#e0ad6c'], lock: ['선 고정', '#1f2f52'], adj: ['직접 맞추는 중', '#e0ad6c'], find: ['옷 찾는 중', '#e0553a'], off: ['', ''] };
+  const status = (k) => { const e = $('#arSt'); if (e.dataset.k === k && e.textContent === ST[k][0]) return; e.dataset.k = k; e.textContent = ST[k][0]; e.hidden = !ST[k][0]; e.className = 'ar-st ' + k; e.style.setProperty('--d', ST[k][1]); };
 
   /* ---------- 상태 ---------- */
   const S = {
     on: false, stream: null, video: null, img: null, devs: [], devI: -1,
-    rot: 0, scanT: 0, srcKey: 0, ai: null, aiMsg: '', frozen: false, adj: false, box: null, det: null, geo: null, prev: null,
+    rot: 0, scanT: 0, frozen: false, adj: false, box: null, det: null, geo: null, prev: null,
     plans: [], pi: 0, step: -1, lastDet: 0, raf: 0, view: null, drag: null, imgs: {},   // imgs: 옷(plan)마다 올린 사진
   };
   const F = document.createElement('canvas'), fx = F.getContext('2d');        // 돌린 프레임
@@ -28083,6 +28086,9 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     } catch (err) { console.warn('[ar] plan', err); }
     if (!(P.L0 > 5)) { try { P.L0 = e.measures().length; } catch {} }
     try { P.steps = (e.guide().st || []).map((x) => ({ ph: x.ph, t: x.t, d: x.d || '', tag: stepTag(x.t) })); } catch {}
+    try {   // 12-16: 만드는 법 시뮬레이션(설계서)의 단계별 동작(재기 · 긋기 · 자르기 · 접기 · 박기)을 그대로 — 같은 문장 · 같은 cm
+      if (typeof PROC !== 'undefined' && PROC.mode === 'reform' && PROC.list) { const sim = []; PROC.list.forEach((x, k) => { if (x.eng && x.eng.id === e.id) sim.push({ ph: x.st.ph, t: x.st.t, d: x.st.d || '', tag: stepTag(x.st.t), acts: (PROC.ACTS[k] || []).map((a) => a.say).filter(Boolean) }); }); if (sim.length) P.steps = sim; }
+    } catch (err) { console.warn('[ar] sim steps', err); }
     try { if (e.core && e.ready && e.core.arView) { const mv = e.core.arView(e.kind === 'pants' ? 'pants' : 'top'); if (mv) { P.mesh = meshPrep(mv, e.kind === 'pants' ? 3 : 2); P.L0 = P.mesh.L; } } } catch (err) { console.warn('[ar] mesh plan', err); }
     P.any = (P.mesh ? P.mesh.cuts.length + P.mesh.nRem : 0) + P.hems.length + P.tops.length + P.marks.length + P.offs.length + (P.sleeve ? 1 : 0) + (P.neck ? 1 : 0) + (P.take ? 1 : 0) > 0;
     return P;
@@ -28219,16 +28225,21 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const toG = LW ? (p) => LW.fwd(toG0(p)) : toG0;
     const fold = new Uint8Array(gw * gh);
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { if (mk && !mk[gy * gw + gx]) continue; const q = LW ? LW.inv([gx + 0.5, gy + 0.5]) : [gx + 0.5, gy + 0.5]; if (inM(M.R, q[0] - 0.5, q[1] - 0.5)) rem[gy * gw + gx] = 1; else if (inM(M.FD, q[0] - 0.5, q[1] - 0.5)) fold[gy * gw + gx] = 1; }
-    const prims = []; let gl = false, cl = false, ol = false;
+    const prims = [], dims = []; let gl = false, cl = false, ol = false;
     M.cuts.forEach((L, i) => {
       if (M.hems[i]) {   // 접어 마감: 완성선(그을 선) + 접단만큼 바깥 자를 선
         const tag = P.kind === 'top' && L.reduce((a, q) => a + q[1], 0) / L.length > M.y1 - 0.55 * (M.y1 - (M.y1 - M.L / 100)) ? 'sleeve' : 'hem';
-        prims.push({ kind: 'gold', tag, pts: L.map(toG), label: gl ? null : '그을 선 · 완성선 (여기서 접어 올려요)' });
-        prims.push({ kind: 'cut', tag, pts: M.offs[i].map(toG), label: cl ? null : `자를 선 · 그을 선에서 ${M.fold}cm 바깥` }); gl = cl = true;
+        const G0 = L.map(toG), C0 = M.offs[i].map(toG), ppc = T.sy / 100, fin = tag === 'sleeve' ? P.sleeve && P.sleeve.fin : P.hems[0] && P.hems[0].fin, m = G0.length >> 1;
+        const u = (k) => { const dx = C0[k][0] - G0[k][0], dy = C0[k][1] - G0[k][1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+        prims.push({ kind: 'gold', tag, pts: G0, label: gl ? null : `그을 선 · 새 ${tag === 'sleeve' ? '소매 끝' : '밑단'}선${fin ? ` (끝에서 ${r1(fin)}cm)` : ''}` });
+        prims.push({ kind: 'cut', tag, pts: C0, label: cl ? null : `자를 선 · 그을 선에서 ${M.fold}cm 아래` });
+        prims.push({ kind: 'sew', tag, pts: G0.map((q, k) => { const d = u(k); return [q[0] - d[0] * (M.fold - 0.5) * ppc, q[1] - d[1] * (M.fold - 0.5) * ppc]; }), label: gl ? null : `박는 선 · ${M.fold}cm 접어 올린 뒤 ${P.kind === 'pants' ? '공그르기' : '박기'}` });
+        if (!gl) { const d = u(m), g = G0[m]; if (fin) dims.push({ tag, pts: [[g[0] + d[0] * fin * ppc, g[1] + d[1] * fin * ppc], g], text: `${r1(fin)}cm 재기` }); dims.push({ tag, pts: [g, C0[m]], text: `${M.fold}cm` }); }
+        gl = cl = true;
       } else { prims.push({ kind: 'cut', tag: L.reduce((a, q) => a + q[1], 0) / L.length > M.y1 - 0.2 ? 'waist' : null, pts: L.map(toG), label: ol ? null : '자를 선 (고친 패턴과 같은 선)' }); ol = true; }
     });
     const bx = { x0: Math.round(T.ox), y0: Math.round(T.oy), x1: Math.round(T.ox + T.sx * M.qw * M.RES) - 1, y1: Math.round(T.oy + T.sy * M.qh * M.RES) - 1 };
-    return { prims, rem, fold, gw, gh, box: bx, ppc: T.sy / 100, dims: [], iou: T.iou };
+    return { prims, rem, fold, gw, gh, box: bx, ppc: T.sy / 100, dims, iou: T.iou };
   }
 
   /* ---------- 옷 찾기 (작은 격자에서) ---------- */
@@ -28238,7 +28249,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     gx.drawImage(F, 0, 0, GW, GH);
     const d = gx.getImageData(0, 0, GW, GH).data, N = GW * GH;
     // 12-11: 배경을 지운 사진(투명 PNG · Tripo 입력 사진 등)은 투명한 곳이 rgb(0,0,0)으로 읽혀서 검정 옷과 구분이 안 됐어요
-    //        → 투명한 칸이 5% 넘게 있으면 색 대신 투명도로 옷을 정해요 (이미 정확한 외곽이라 AI 다듬기도 건너뛰어요)
+    //        → 투명한 칸이 5% 넘게 있으면 색 대신 투명도로 옷을 정해요
     { let tr = 0; for (let i = 0; i < N; i++) if (d[i * 4 + 3] < 128) tr++;
       if (tr > N * 0.05) { const A = new Uint8Array(N); for (let i = 0; i < N; i++) A[i] = d[i * 4 + 3] >= 128 ? 1 : 0; const r = finish(keepMain(A, GW, GH) || A, GW, GH); r.alpha = true; return r; } }
     const bR = [], bG = [], bB = [];
@@ -28290,101 +28301,6 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     return { mask, GW: gw, GH: gh, ok: frac > 0.03 && frac < 0.9 && y1 - y0 > 12, box: { x0, y0, x1, y1 }, frac };
   }
 
-  /* ---------- AI로 옷 외곽 다듬기 (편집기 '펼쳐서 스캔'과 같은 SlimSAM, 브라우저 안에서만 돌아요) ----------
-     실시간은 색 구분으로 빠르게, 사진을 올리거나 "선 고정"을 누르면 한 번 AI로 정확하게 다시 잡아요.
-     처음 한 번은 모델을 내려받아요(인터넷 필요). 사진은 밖으로 안 나가요. */
-  function samWorkerCode() {
-    let model, processor, RawImage;
-    self.onmessage = async ({ data: d }) => {
-      try {
-        if (!model) {
-          self.postMessage({ type: 'status', text: 'AI 준비 중' });
-          const lib = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');
-          lib.env.allowLocalModels = false; lib.env.backends.onnx.wasm.numThreads = 1; RawImage = lib.RawImage;
-          try { await caches.keys(); } catch { lib.env.useBrowserCache = false; }
-          const progress = (e) => { if (e.status === 'progress') self.postMessage({ type: 'status', text: 'AI 내려받는 중 ' + Math.round(e.progress || 0) + '%' }); };
-          [model, processor] = await Promise.all([lib.SamModel.from_pretrained('Xenova/slimsam-77-uniform', { device: 'wasm', dtype: 'q8', progress_callback: progress }), lib.AutoProcessor.from_pretrained('Xenova/slimsam-77-uniform')]);
-        }
-        self.postMessage({ type: 'status', text: 'AI로 다듬는 중' });
-        const image = await RawImage.read(d.image), inputs = await processor(image, { input_points: [[d.points]], input_labels: [[d.labels]], input_boxes: [[d.box]] }), outputs = await model(inputs);
-        const masks = await processor.post_process_masks(outputs.pred_masks, inputs.original_sizes, inputs.reshaped_input_sizes), t = masks[0], dims = t.dims, h = dims[dims.length - 2], w = dims[dims.length - 1];
-        const scores = Array.from(outputs.iou_scores.data), data = new Uint8Array(t.data); self.postMessage({ type: 'result', id: d.id, data, w, h, scores }, [data.buffer]);
-      } catch (e) { self.postMessage({ type: 'error', id: d.id, text: e.message || String(e) }); }
-    };
-  }
-  let samW = null, samId = 0;
-  function refineAI() {
-    const det = S.det; if (!det || !det.ok || !F.width) return;
-    const id = ++samId, key = S.srcKey;
-    samInit(); if (!samW) return;
-    S.pendTap = null;
-    // AI 입력: 지금 프레임을 1024px 이하로, 옷 가운데(+)와 네 모서리(-)를 점으로
-    const { c, g } = samImage(), b = det.box, cxp = (b.x0 + b.x1) / 2 * g, cyp = (b.y0 + b.y1) / 2 * g;
-    // 12-11: 상자 가운데가 옷 밖(소매 사이 · 접힌 틈)일 수 있어요 → 색으로 찾은 옷 안의 점으로 (위 35% · 가운데 · 아래 75% 줄에서 옷 칸의 가운데)
-    const inPt = (fy) => { const y = Math.round(b.y0 + (b.y1 - b.y0) * fy); let sx = 0, n = 0; for (let x = b.x0; x <= b.x1; x++) if (det.mask[y * GW + x]) { sx += x; n++; } if (!n) return null; let x = Math.round(sx / n), k = 0; while (!det.mask[y * GW + x] && k < GW) { k++; x = Math.round(sx / n) + (k % 2 ? -1 : 1) * (k + 1 >> 1); if (x < 0 || x >= GW) x = Math.round(sx / n); } return [(x + 0.5) * g, (y + 0.5) * g]; };
-    const pts = [0.35, 0.55, 0.75].map(inPt).filter(Boolean); if (!pts.length) pts.push([cxp, cyp]); const pad = 3;
-    const box = [Math.max(0, (b.x0 - pad) * g), Math.max(0, (b.y0 - pad) * g), Math.min(c.width, (b.x1 + 1 + pad) * g), Math.min(c.height, (b.y1 + 1 + pad) * g)];
-    S.pendKey = key; S.pendGH = det.GH; S.pendMask = det.mask; S.aiMsg = 'AI로 다듬는 중';
-    samW.postMessage({ id, image: c.toDataURL('image/jpeg', 0.92), points: pts, labels: pts.map(() => 1), box });
-  }
-  function samImage() {   // 지금 프레임을 1024px 이하 캔버스로 (g: 격자 한 칸의 픽셀)
-    const sc = Math.min(1, 1024 / Math.max(F.width, F.height)), c = document.createElement('canvas');
-    c.width = Math.round(F.width * sc); c.height = Math.round(F.height * sc); { const cx2 = c.getContext('2d'); cx2.fillStyle = '#d8d8d8'; cx2.fillRect(0, 0, c.width, c.height); cx2.drawImage(F, 0, 0, c.width, c.height); }
-    return { c, g: c.width / GW };
-  }
-  // 12-16: 옷을 한 번 누르면 그 자리를 옷으로 보고 AI가 외곽을 잡아요 (바닥이 두 가지 색이거나 옷과 바닥 색이 비슷해 색 구분이 못 잡을 때)
-  function tapAI(gx0, gy0) {
-    if (!F.width) return; samInit(); if (!samW) return;
-    const id = ++samId, gh = Math.max(8, Math.round(F.height / F.width * GW)), { c, g } = samImage();
-    S.pendKey = S.srcKey; S.pendGH = gh; S.pendMask = null; S.pendTap = [gx0, gy0]; S.aiMsg = 'AI로 옷 찾는 중';
-    samW.postMessage({ id, image: c.toDataURL('image/jpeg', 0.92), points: [[gx0 * g, gy0 * g]], labels: [1], box: [0, 0, c.width, c.height] });
-  }
-  function samInit() {
-    if (!samW) {
-      try { samW = new Worker(URL.createObjectURL(new Blob(['(' + samWorkerCode.toString() + ')()'], { type: 'text/javascript' })), { type: 'module' }); }
-      catch (e) { console.warn('[ar] sam worker', e); return; }
-      samW.onmessage = ({ data: m }) => {
-        if (m.type === 'status') { S.aiMsg = m.text; return; }
-        if (m.id !== samId) return;
-        S.aiMsg = ''; if (m.type === 'error') { console.warn('[ar] sam', m.text); S.aiMsg = ''; return; }
-        if (S.pendKey !== S.srcKey) return;   // 그사이 사진·카메라·방향이 바뀌었으면 버려요
-        const n = m.w * m.h, gh = S.pendGH, C = S.pendMask, K = Math.round(m.data.length / n); let best = null, bestS = -1;
-        if (S.pendTap) {   // 누른 자리를 품고 화면의 2~85%인 것 중 AI 점수가 가장 높은 외곽
-          const [tx, ty] = S.pendTap.map(Math.floor);
-          for (let k = 0; k < K; k++) {
-            const src = m.data.subarray(k * n, (k + 1) * n), M = new Uint8Array(GW * gh);
-            for (let y = 0; y < gh; y++) for (let x = 0; x < GW; x++) M[y * GW + x] = src[Math.min(m.h - 1, Math.floor((y + 0.5) / gh * m.h)) * m.w + Math.min(m.w - 1, Math.floor((x + 0.5) / GW * m.w))] ? 1 : 0;
-            const clean = keepAt(M, GW, gh, tx, ty); if (!clean) continue; let a = 0; for (const v of clean) a += v; const fr = a / (GW * gh);
-            if (fr > 0.02 && fr < 0.85 && (m.scores[k] || 0) > bestS) { bestS = m.scores[k] || 0; best = clean; }
-          }
-          S.pendTap = null;
-          if (!best) { msg('누른 자리에서 옷을 못 찾았어요. 옷 한가운데를 다시 눌러 주세요'); return; }
-        } else for (let k = 0; k < K; k++) {
-          const src = m.data.subarray(k * n, (k + 1) * n), M = new Uint8Array(GW * gh);
-          for (let y = 0; y < gh; y++) for (let x = 0; x < GW; x++) M[y * GW + x] = src[Math.min(m.h - 1, Math.floor((y + 0.5) / gh * m.h)) * m.w + Math.min(m.w - 1, Math.floor((x + 0.5) / GW * m.w))] ? 1 : 0;
-          const clean = keepMain(M, GW, gh); if (!clean) continue;
-          let a = 0, b = 0; for (let i = 0; i < clean.length; i++) { if (clean[i] && C[i]) a++; if (clean[i] || C[i]) b++; }
-          let cN = 0; for (let i = 0; i < C.length; i++) if (C[i]) cN++;
-          const iou = b ? a / b : 0, cover = cN ? a / cN : 0, grow = cN ? (b - cN + a) / cN : 9, sc = iou + 0.5 * (cover >= 0.85 && grow < 2.2 ? cover : 0) + 0.05 * (m.scores[k] || 0);
-          // 12-11: 색 구분이 옷 일부(어두운 옷)만 잡았으면 AI 외곽이 그걸 다 품고(85% 이상) 2.2배 안쪽으로 크면 AI를 믿어요
-          if ((iou >= 0.6 || (cover >= 0.85 && grow < 2.2)) && sc > bestS) { bestS = sc; best = clean; }
-        }
-        if (!best) { console.warn('[ar] AI 외곽이 색 구분과 너무 달라서 색 구분을 그대로 써요'); return; }
-        const d2 = finish(best, GW, gh); if (!d2.ok) return;
-        S.ai = { det: d2, key: S.pendKey }; S.det = d2; if (!S.adj) S.box = { ...d2.box }; S.prev = null; S.geo = null; S.scanT = performance.now();
-      };
-    }
-  }
-  function keepAt(M, gw, gh, x, y) {   // (x, y)를 품은 덩어리만 + 안쪽 구멍 메우기
-    if (x < 0 || y < 0 || x >= gw || y >= gh || !M[y * gw + x]) return null;
-    const N = gw * gh, L = new Uint8Array(N), st = [y * gw + x]; L[st[0]] = 1;
-    while (st.length) { const i = st.pop(), xx = i % gw; for (const j of [xx > 0 ? i - 1 : -1, xx < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (j >= 0 && j < N && M[j] && !L[j]) { L[j] = 1; st.push(j); } }
-    const O = new Uint8Array(N); const push = (i) => { if (!L[i] && !O[i]) { O[i] = 1; st.push(i); } };
-    for (let k = 0; k < gw; k++) { push(k); push((gh - 1) * gw + k); } for (let k = 0; k < gh; k++) { push(k * gw); push(k * gw + gw - 1); }
-    while (st.length) { const i = st.pop(), xx = i % gw; for (const j of [xx > 0 ? i - 1 : -1, xx < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (j >= 0 && j < N) push(j); }
-    for (let i = 0; i < N; i++) if (!O[i]) L[i] = 1;
-    return L;
-  }
   function keepMain(M, gw, gh) {   // 가운데를 품은 덩어리만 + 안쪽 구멍 메우기
     const N = gw * gh, L = new Uint8Array(N), st = []; let seed = -1;
     for (let r = 0; r < Math.min(gw, gh) * 0.35 && seed < 0; r++) for (let a = 0; a < 16 && seed < 0; a++) { const x = Math.round(gw / 2 + r * Math.cos(a * 0.3927)), y = Math.round(gh / 2 + r * Math.sin(a * 0.3927)); if (x >= 0 && y >= 0 && x < gw && y < gh && M[y * gw + x]) seed = y * gw + x; }
@@ -28556,7 +28472,11 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   function smooth(geo) {
     const p = S.prev; S.prev = geo;
     if (!p || p.prims.length !== geo.prims.length) return geo;
-    geo.prims.forEach((a, i) => { const b = p.prims[i]; if (b.kind !== a.kind || b.pts.length !== a.pts.length) return; a.pts = a.pts.map((pt, j) => [b.pts[j][0] * 0.55 + pt[0] * 0.45, b.pts[j][1] * 0.55 + pt[1] * 0.45]); });
+    // 12-16: 카메라 잡음으로 한 칸 안쪽에서 떨리는 건 무시하고, 옷을 실제로 옮기면 따라가요 (선이 가만히 있게)
+    geo.prims.forEach((a, i) => { const b = p.prims[i]; if (b.kind !== a.kind || b.pts.length !== a.pts.length) return;
+      let d = 0; a.pts.forEach((pt, j) => { d = Math.max(d, Math.hypot(pt[0] - b.pts[j][0], pt[1] - b.pts[j][1])); });
+      if (d < 0.9) { a.pts = b.pts; return; } const w = d > 4 ? 0.6 : 0.25; a.pts = a.pts.map((pt, j) => [b.pts[j][0] * (1 - w) + pt[0] * w, b.pts[j][1] * (1 - w) + pt[1] * w]); });
+    if (p.edge && geo.edge && p.edge.length === geo.edge.length) { let d = 0; geo.edge.forEach((q, j) => { d = Math.max(d, Math.hypot(q[0] - p.edge[j][0], q[1] - p.edge[j][1])); }); if (d < 1.2) geo.edge = p.edge; }
     return geo;
   }
 
@@ -28579,23 +28499,20 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     return out;
   }
 
-  /* 빛으로 쏜 것 같은 선: 넓고 옅은 번짐 + 색 선 + 밝은 심 (더하기 합성) */
+  /* 재단선: 얇고 또렷한 선 하나 + 옷 색과 상관없이 보이게 아주 얇은 어두운 테 (움직이는 효과 없음) */
   const LOOK = {
-    gold: { col: '#f0b867', glow: '#ffb04a', core: '#ffe0a8', w: 2.4, dash: [] },
-    cut: { col: '#e0553a', glow: '#ff5c40', core: '#ffd9cf', w: 2.2, dash: [12, 8], flow: true },
-    sew: { col: '#e2b257', glow: '#f0be5a', core: '#fff0cc', w: 1.6, dash: [5, 6] },
-    old: { col: '#fbf9f4', glow: '#fbf9f4', core: '#fbf9f4', w: 1, dash: [2, 5], dim: true },
-    edge: { col: '#c9d6ea', glow: '#c9d6ea', core: '#dfe7f0', w: 0.9, dash: [], dim: true },
+    gold: { col: '#f0b867', core: '#f0b867', w: 2, dash: [] },
+    cut: { col: '#ff6a4d', core: '#ff6a4d', w: 2, dash: [9, 6] },
+    sew: { col: '#e2b257', core: '#e2b257', w: 1.4, dash: [3, 4] },
+    old: { col: '#fbf9f4', core: '#fbf9f4', w: 1, dash: [2, 5], dim: true },
+    edge: { col: '#c9d6ea', core: '#c9d6ea', w: 1, dash: [], dim: true },
   };
   function neon(c, pts, kind, t, a = 1) {
     const L = LOOK[kind]; if (pts.length < 2) return;
     const path = () => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); };
-    c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(L.dash); c.lineDashOffset = L.flow ? -t / 45 : 0;
-    c.globalCompositeOperation = 'lighter';
-    if (!L.dim) { c.globalAlpha = 0.16 * a; c.strokeStyle = L.glow; c.lineWidth = L.w * 7; path(); c.stroke(); }
-    c.globalAlpha = (L.dim ? 0.22 : 0.45) * a; c.strokeStyle = L.col; c.lineWidth = L.w * 2.6; c.shadowColor = L.col; c.shadowBlur = L.dim ? 6 : 16; path(); c.stroke();
-    c.shadowBlur = 0; c.globalCompositeOperation = 'source-over';
-    c.globalAlpha = (L.dim ? 0.55 : 1) * a; c.strokeStyle = L.core; c.lineWidth = L.w * 0.75; path(); c.stroke();
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(L.dash);
+    if (!L.dim) { c.globalAlpha = 0.55 * a; c.strokeStyle = 'rgba(10,15,28,.9)'; c.lineWidth = L.w + 2; path(); c.stroke(); }
+    c.globalAlpha = (L.dim ? 0.5 : 1) * a; c.strokeStyle = L.col; c.lineWidth = L.w; path(); c.stroke();
     c.restore();
   }
   function ticks(c, a, b, ppcS, kind, al) {
@@ -28641,12 +28558,10 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     S.raf = requestAnimationFrame(draw);
     if (!grabFrame()) return;
     fit(); const v = S.view, now = performance.now();
-    const aiOn = S.ai && S.ai.key === S.srcKey;
-    if (!aiOn && S.ai) S.ai = null;
-    if (!S.frozen && !aiOn && now - S.lastDet > DET_MS) {
+    if (!S.frozen && now - S.lastDet > DET_MS) {
       S.lastDet = now; const det = detect();
       if (det) {
-        if (det.ok && !(S.det && S.det.ok)) { S.scanT = now; if (S.img && !det.alpha) setTimeout(refineAI, 50); }
+        if (det.ok && !(S.det && S.det.ok)) S.scanT = now;
         S.det = det;
         if (!S.adj) { if (det.ok) S.box = { ...det.box }; }
         else if (!S.box) S.box = { x0: GW * 0.2, y0: det.GH * 0.1, x1: GW * 0.8, y1: det.GH * 0.9 };
@@ -28664,13 +28579,12 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     c.drawImage(F, v.ox, v.oy, fw, fh);
     if (!P) { msg('입은 옷이 없어요. 편집기에서 옷을 먼저 골라 주세요'); status('off'); return; }
     const det = S.det, lost = !S.adj && (!det || !det.ok) && !S.frozen;
-    if (lost) msg('옷 전체가 화면에 들어오게 비춘 뒤, 화면에서 옷을 한 번 눌러 주세요');
+    if (lost) msg('옷 전체가 화면에 들어오게, 한 가지 색 바닥 위에 펼쳐 비춰 주세요');
     else if (!P.any) msg('이 옷은 길이나 모양을 바꾼 곳이 없어서 자를 선이 없어요');
     else if (S.adj) msg('네 모서리를 끌어 옷 맨 위와 맨 아래에 맞춰 주세요');
-    else if (S.step >= 0 && P.steps[S.step]) msg(`${S.step + 1}단계 · ${P.steps[S.step].t}${P.steps[S.step].d ? ' — ' + P.steps[S.step].d : ''}`);
-    else if (!aiOn && !S.frozen && !S.aiMsg) msg('선이 옷과 안 맞으면 화면에서 옷을 한 번 눌러 주세요 (AI가 옷을 찾아요)');
+    else if (S.step >= 0 && P.steps[S.step]) msg(`${S.step + 1}단계 · ${P.steps[S.step].t}${P.steps[S.step].acts && P.steps[S.step].acts.length ? ' — ' + P.steps[S.step].acts.join(' → ') : P.steps[S.step].d ? ' — ' + P.steps[S.step].d : ''}`);
     else msg('');
-    status(lost ? 'find' : S.aiMsg ? 'ai' : S.frozen ? 'lock' : S.adj ? 'adj' : aiOn ? 'aiok' : 'live');
+    status(lost ? 'find' : S.frozen ? 'lock' : S.adj ? 'adj' : 'live');
     // 방은 어둡게, 옷만 밝게 (프로젝터로 비춘 느낌)
     c.fillStyle = lost ? 'rgba(8,12,24,.35)' : 'rgba(8,12,24,.62)'; c.fillRect(0, 0, v.cw, v.ch);
     const geo = S.geo; if (!geo || lost) return;
@@ -28694,14 +28608,14 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
         hsx.stroke(); hsx.globalCompositeOperation = 'source-over'; c.globalAlpha = al; c.drawImage(HS, 0, 0, v.cw, v.ch); c.globalAlpha = 1;
       }
     }
-    // 잘라낼 곳: 옅은 빨강 + 흐르는 빛 빗금
+    // 잘라낼 곳: 옅은 빨강 + 빗금
     HM.width = geo.gw; HM.height = geo.gh; const im2 = hx.createImageData(geo.gw, geo.gh);
     for (let i = 0; i < geo.rem.length; i++) if (geo.rem[i]) im2.data[i * 4 + 3] = 255;
     hx.putImageData(im2, 0, 0);
     hsx.clearRect(0, 0, HS.width, HS.height); hsx.imageSmoothingEnabled = true; hsx.drawImage(HM, tl[0], tl[1], gwS, ghS);
     hsx.globalCompositeOperation = 'source-in'; hsx.fillStyle = 'rgba(224,85,58,.16)'; hsx.fillRect(0, 0, HS.width, HS.height);
-    hsx.strokeStyle = 'rgba(255,120,95,.75)'; hsx.lineWidth = 1.2; hsx.beginPath(); const off = (now / 60) % 11;
-    for (let x = -HS.height + off; x < HS.width; x += 11) { hsx.moveTo(x, HS.height); hsx.lineTo(x + HS.height, 0); } hsx.stroke();
+    hsx.strokeStyle = 'rgba(255,120,95,.75)'; hsx.lineWidth = 1; hsx.beginPath();
+    for (let x = -HS.height; x < HS.width; x += 11) { hsx.moveTo(x, HS.height); hsx.lineTo(x + HS.height, 0); } hsx.stroke();
     hsx.globalCompositeOperation = 'source-over';
     c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = al; c.drawImage(HS, 0, 0, v.cw, v.ch); c.restore();
     // 접어 올릴 천 (그을 선 ~ 자를 선 사이): 옅은 금색
@@ -28710,13 +28624,6 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
         c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * (S.step >= 0 && stepOff('hem') ? 0.25 : 1); c.drawImage(HS, 0, 0, v.cw, v.ch); c.restore(); } }
     // 옷 테두리
     if (geo.edge && geo.edge.length > 8) { const e = geo.edge.map(toScr); e.push(e[0]); neon(c, e, 'edge', now, al); }
-    // 처음 잡았을 때 위에서 아래로 훑는 빛
-    if (age < 900) {
-      const y = A[1] + (B[1] - A[1]) * (age / 900), g = c.createLinearGradient(0, y - 40, 0, y + 2);
-      g.addColorStop(0, 'rgba(224,173,108,0)'); g.addColorStop(1, 'rgba(224,173,108,.55)');
-      c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(A[0], y - 40, B[0] - A[0], 42);
-      c.fillStyle = '#ffe9c4'; c.fillRect(A[0], y, B[0] - A[0], 1.5); c.restore();
-    }
     // 모서리 표시
     c.save(); c.strokeStyle = S.adj ? '#e0ad6c' : 'rgba(251,249,244,.55)'; c.lineWidth = 1.5; const Lc = 14, pad = 10;
     for (const [px, py, sx, sy] of [[A[0] - pad, A[1] - pad, 1, 1], [B[0] + pad, A[1] - pad, -1, 1], [A[0] - pad, B[1] + pad, 1, -1], [B[0] + pad, B[1] + pad, -1, -1]]) {
@@ -28732,7 +28639,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       const pts = p.pts.map(toScr); neon(c, pts, p.kind, now, a);
       if ((p.kind === 'gold' || p.kind === 'cut') && pts.length === 2) { if (p.kind === 'gold') ticks(c, pts[0], pts[1], ppcS, p.kind, a); notch(c, pts[0], p.kind, a); notch(c, pts[1], p.kind, a); }
     });
-    for (const d of geo.dims || []) dim(c, { ...d, pts: d.pts.map(toScr) }, al);
+    for (const d of geo.dims || []) if (!stepOff(d.tag)) dim(c, { ...d, pts: d.pts.map(toScr) }, al);
     geo.prims.map((p, i) => {
       const a = Math.max(0, Math.min(1, (age - 450 - i * 90) / 400)); if (!p.label || !a || stepOff(p.tag)) return null;
       const pts = p.pts.map(toScr); const at = p.lp === 'mid' ? pts[pts.length >> 1] : pts.reduce((m, q) => (q[0] > m[0] ? q : m));
@@ -28742,7 +28649,6 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 
   /* ---------- 직접 맞추기 (모서리 끌기) ---------- */
   cv.addEventListener('pointerdown', (ev) => {
-    if (!S.adj && S.view) { const r = cv.getBoundingClientRect(), g = toGrid(ev.clientX - r.left, ev.clientY - r.top); tapAI(g[0], g[1]); return; }   // 12-16: 옷을 누르면 AI가 그 옷을 찾아요
     if (!S.adj || !S.box || !S.view) return;
     const r = cv.getBoundingClientRect(), p = [ev.clientX - r.left, ev.clientY - r.top], b = S.box;
     const corners = [['x0', 'y0'], ['x1', 'y0'], ['x0', 'y1'], ['x1', 'y1']];
@@ -28758,7 +28664,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 
   /* ---------- 카메라 / 사진 ---------- */
   async function startCam(deviceId) {
-    stopCam(); S.img = null; S.srcKey++;
+    stopCam(); S.img = null;
     try {
       const v = { width: { ideal: 1280 }, height: { ideal: 720 } };
       if (deviceId) v.deviceId = { exact: deviceId }; else v.facingMode = { ideal: 'environment' };
@@ -28774,14 +28680,14 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 
   $('#arFile').onchange = () => {
     const f = $('#arFile').files[0]; if (!f) return; const im = new Image();
-    im.onload = () => { stopCam(); S.srcKey++; S.img = im; S.imgs[S.pi] = im; S.prev = null; S.box = null; S.det = null; S.geo = null; S.frozen = false; syncBtns(); };
+    im.onload = () => { stopCam(); S.img = im; S.imgs[S.pi] = im; S.prev = null; S.box = null; S.det = null; S.geo = null; S.frozen = false; syncBtns(); };
     im.src = URL.createObjectURL(f); $('#arFile').value = '';
   };
   $('#arPhoto').onclick = () => $('#arFile').click();
   $('#arSrcCam').onclick = () => { if (S.img) { S.img = null; delete S.imgs[S.pi]; S.prev = null; S.det = null; S.box = null; startCam(); syncBtns(); } };
   $('#arCam').onclick = () => { if (S.devs.length < 2) return; S.devI = (S.devI + 1) % S.devs.length; S.prev = null; startCam(S.devs[S.devI].deviceId); };
-  $('#arRot').onclick = () => { S.srcKey++; S.rot = (S.rot + 90) % 360; S.prev = null; S.box = null; S.geo = null; S.det = null; S.ai = null; };
-  $('#arFreeze').onclick = () => { S.frozen = !S.frozen; if (!S.frozen) { S.prev = null; if (!S.img) { S.srcKey++; S.ai = null; } } else if (!S.img && !(S.ai && S.ai.key === S.srcKey)) refineAI(); syncBtns(); };
+  $('#arRot').onclick = () => { S.rot = (S.rot + 90) % 360; S.prev = null; S.box = null; S.geo = null; S.det = null; };
+  $('#arFreeze').onclick = () => { S.frozen = !S.frozen; if (!S.frozen) S.prev = null; syncBtns(); };
   $('#arAdj').onclick = () => { S.adj = !S.adj; if (!S.adj) { S.prev = null; S.frozen = false; } else if (!S.box && S.det) S.box = { x0: GW * 0.2, y0: S.det.GH * 0.1, x1: GW * 0.8, y1: S.det.GH * 0.9 }; syncBtns(); };
   $('#arSave').onclick = () => {
     const P = S.plans[S.pi]; cv.toBlob((bl) => { if (!bl) return; const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = `REWEAR_재단선_${(P && P.title || '옷').replace(/[\\/:*?"<>|]/g, '')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
@@ -28797,7 +28703,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const P = S.plans[S.pi], it = $('#arItems');
     it.innerHTML = S.plans.length > 1 ? S.plans.map((p, i) => `<button data-i="${i}" class="${i === S.pi ? 'on' : ''}">${p.title}</button>`).join('') : '';
     it.querySelectorAll('button').forEach((b) => { b.onclick = () => {   // 12-11: 옷을 바꾸면 그 옷 사진으로 (없으면 카메라) · 인식·고정도 새로
-      const i = +b.dataset.i; if (i === S.pi) return; S.pi = i; S.prev = null; S.geo = null; S.det = null; S.box = null; S.ai = null; S.frozen = false; S.srcKey++;
+      const i = +b.dataset.i; if (i === S.pi) return; S.pi = i; S.prev = null; S.geo = null; S.det = null; S.box = null; S.frozen = false;
       const im = S.imgs[i] || null; if (im !== S.img) { S.img = im; if (!im) startCam(); else stopCam(); }
       if (!im) msg('이 옷 사진은 아직 없어요. 카메라로 비추거나 "사진 올리기"로 골라 주세요');
       syncBtns(); renderPlan(); }; });
@@ -28805,7 +28711,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const steps = P ? P.steps : [];
     const mrows = P && P.mesh ? P.mesh.rows.filter((r) => !/오차/.test(r[0])) : [];   // 12-11: 3D 스캔 옷은 '고친 패턴' 표를 그대로
     $('#arSteps').innerHTML = (mrows.length ? `<h4>고친 곳 (고친 패턴과 같아요)</h4><ol>${mrows.map((r) => `<li><span>${r[0]}</span>${r[1]}</li>`).join('')}</ol>` : '')
-      + (steps.length ? `<h4>만드는 법 ${steps.length}단계 · 누르면 그 단계 선만 보여요</h4><ol class="ar-stepl">${steps.map((s, k) => `<li data-k="${k}" class="${S.step === k ? 'on' : ''}"><span>${s.ph}</span>${s.t}${S.step === k && s.d ? `<small>${s.d}</small>` : ''}</li>`).join('')}</ol>` : '');
+      + (steps.length ? `<h4>만드는 법 ${steps.length}단계 · 누르면 그 단계 선만 보여요</h4><ol class="ar-stepl">${steps.map((s, k) => `<li data-k="${k}" class="${S.step === k ? 'on' : ''}"><span>${s.ph}</span>${s.t}${S.step === k && s.acts && s.acts.length ? `<ol class="ar-acts">${s.acts.map((a) => `<li>${a}</li>`).join('')}</ol>` : S.step === k && s.d ? `<small>${s.d}</small>` : ''}</li>`).join('')}</ol>` : '');
     $('#arSteps').hidden = !steps.length && !mrows.length; $('#arSteps').classList.toggle('fold', innerWidth < 700);
   }
   $('#arSteps').addEventListener('click', (e) => { if (e.target.tagName === 'H4') { $('#arSteps').classList.toggle('fold'); return; }
