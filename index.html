@@ -28231,6 +28231,30 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   function refineAI() {
     const det = S.det; if (!det || !det.ok || !F.width) return;
     const id = ++samId, key = S.srcKey;
+    samInit(); if (!samW) return;
+    S.pendTap = null;
+    // AI 입력: 지금 프레임을 1024px 이하로, 옷 가운데(+)와 네 모서리(-)를 점으로
+    const { c, g } = samImage(), b = det.box, cxp = (b.x0 + b.x1) / 2 * g, cyp = (b.y0 + b.y1) / 2 * g;
+    // 12-11: 상자 가운데가 옷 밖(소매 사이 · 접힌 틈)일 수 있어요 → 색으로 찾은 옷 안의 점으로 (위 35% · 가운데 · 아래 75% 줄에서 옷 칸의 가운데)
+    const inPt = (fy) => { const y = Math.round(b.y0 + (b.y1 - b.y0) * fy); let sx = 0, n = 0; for (let x = b.x0; x <= b.x1; x++) if (det.mask[y * GW + x]) { sx += x; n++; } if (!n) return null; let x = Math.round(sx / n), k = 0; while (!det.mask[y * GW + x] && k < GW) { k++; x = Math.round(sx / n) + (k % 2 ? -1 : 1) * (k + 1 >> 1); if (x < 0 || x >= GW) x = Math.round(sx / n); } return [(x + 0.5) * g, (y + 0.5) * g]; };
+    const pts = [0.35, 0.55, 0.75].map(inPt).filter(Boolean); if (!pts.length) pts.push([cxp, cyp]); const pad = 3;
+    const box = [Math.max(0, (b.x0 - pad) * g), Math.max(0, (b.y0 - pad) * g), Math.min(c.width, (b.x1 + 1 + pad) * g), Math.min(c.height, (b.y1 + 1 + pad) * g)];
+    S.pendKey = key; S.pendGH = det.GH; S.pendMask = det.mask; S.aiMsg = 'AI로 다듬는 중';
+    samW.postMessage({ id, image: c.toDataURL('image/jpeg', 0.92), points: pts, labels: pts.map(() => 1), box });
+  }
+  function samImage() {   // 지금 프레임을 1024px 이하 캔버스로 (g: 격자 한 칸의 픽셀)
+    const sc = Math.min(1, 1024 / Math.max(F.width, F.height)), c = document.createElement('canvas');
+    c.width = Math.round(F.width * sc); c.height = Math.round(F.height * sc); { const cx2 = c.getContext('2d'); cx2.fillStyle = '#d8d8d8'; cx2.fillRect(0, 0, c.width, c.height); cx2.drawImage(F, 0, 0, c.width, c.height); }
+    return { c, g: c.width / GW };
+  }
+  // 12-16: 옷을 한 번 누르면 그 자리를 옷으로 보고 AI가 외곽을 잡아요 (바닥이 두 가지 색이거나 옷과 바닥 색이 비슷해 색 구분이 못 잡을 때)
+  function tapAI(gx0, gy0) {
+    if (!F.width) return; samInit(); if (!samW) return;
+    const id = ++samId, gh = Math.max(8, Math.round(F.height / F.width * GW)), { c, g } = samImage();
+    S.pendKey = S.srcKey; S.pendGH = gh; S.pendMask = null; S.pendTap = [gx0, gy0]; S.aiMsg = 'AI로 옷 찾는 중';
+    samW.postMessage({ id, image: c.toDataURL('image/jpeg', 0.92), points: [[gx0 * g, gy0 * g]], labels: [1], box: [0, 0, c.width, c.height] });
+  }
+  function samInit() {
     if (!samW) {
       try { samW = new Worker(URL.createObjectURL(new Blob(['(' + samWorkerCode.toString() + ')()'], { type: 'text/javascript' })), { type: 'module' }); }
       catch (e) { console.warn('[ar] sam worker', e); return; }
@@ -28240,7 +28264,17 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
         S.aiMsg = ''; if (m.type === 'error') { console.warn('[ar] sam', m.text); S.aiMsg = ''; return; }
         if (S.pendKey !== S.srcKey) return;   // 그사이 사진·카메라·방향이 바뀌었으면 버려요
         const n = m.w * m.h, gh = S.pendGH, C = S.pendMask, K = Math.round(m.data.length / n); let best = null, bestS = -1;
-        for (let k = 0; k < K; k++) {
+        if (S.pendTap) {   // 누른 자리를 품고 화면의 2~85%인 것 중 AI 점수가 가장 높은 외곽
+          const [tx, ty] = S.pendTap.map(Math.floor);
+          for (let k = 0; k < K; k++) {
+            const src = m.data.subarray(k * n, (k + 1) * n), M = new Uint8Array(GW * gh);
+            for (let y = 0; y < gh; y++) for (let x = 0; x < GW; x++) M[y * GW + x] = src[Math.min(m.h - 1, Math.floor((y + 0.5) / gh * m.h)) * m.w + Math.min(m.w - 1, Math.floor((x + 0.5) / GW * m.w))] ? 1 : 0;
+            const clean = keepAt(M, GW, gh, tx, ty); if (!clean) continue; let a = 0; for (const v of clean) a += v; const fr = a / (GW * gh);
+            if (fr > 0.02 && fr < 0.85 && (m.scores[k] || 0) > bestS) { bestS = m.scores[k] || 0; best = clean; }
+          }
+          S.pendTap = null;
+          if (!best) { msg('누른 자리에서 옷을 못 찾았어요. 옷 한가운데를 다시 눌러 주세요'); return; }
+        } else for (let k = 0; k < K; k++) {
           const src = m.data.subarray(k * n, (k + 1) * n), M = new Uint8Array(GW * gh);
           for (let y = 0; y < gh; y++) for (let x = 0; x < GW; x++) M[y * GW + x] = src[Math.min(m.h - 1, Math.floor((y + 0.5) / gh * m.h)) * m.w + Math.min(m.w - 1, Math.floor((x + 0.5) / GW * m.w))] ? 1 : 0;
           const clean = keepMain(M, GW, gh); if (!clean) continue;
@@ -28255,16 +28289,16 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
         S.ai = { det: d2, key: S.pendKey }; S.det = d2; if (!S.adj) S.box = { ...d2.box }; S.prev = null; S.geo = null; S.scanT = performance.now();
       };
     }
-    // AI 입력: 지금 프레임을 1024px 이하로, 옷 가운데(+)와 네 모서리(-)를 점으로
-    const sc = Math.min(1, 1024 / Math.max(F.width, F.height)), c = document.createElement('canvas');
-    c.width = Math.round(F.width * sc); c.height = Math.round(F.height * sc); { const cx2 = c.getContext('2d'); cx2.fillStyle = '#d8d8d8'; cx2.fillRect(0, 0, c.width, c.height); cx2.drawImage(F, 0, 0, c.width, c.height); }
-    const g = c.width / GW, b = det.box, cxp = (b.x0 + b.x1) / 2 * g, cyp = (b.y0 + b.y1) / 2 * g;
-    // 12-11: 상자 가운데가 옷 밖(소매 사이 · 접힌 틈)일 수 있어요 → 색으로 찾은 옷 안의 점으로 (위 35% · 가운데 · 아래 75% 줄에서 옷 칸의 가운데)
-    const inPt = (fy) => { const y = Math.round(b.y0 + (b.y1 - b.y0) * fy); let sx = 0, n = 0; for (let x = b.x0; x <= b.x1; x++) if (det.mask[y * GW + x]) { sx += x; n++; } if (!n) return null; let x = Math.round(sx / n), k = 0; while (!det.mask[y * GW + x] && k < GW) { k++; x = Math.round(sx / n) + (k % 2 ? -1 : 1) * (k + 1 >> 1); if (x < 0 || x >= GW) x = Math.round(sx / n); } return [(x + 0.5) * g, (y + 0.5) * g]; };
-    const pts = [0.35, 0.55, 0.75].map(inPt).filter(Boolean); if (!pts.length) pts.push([cxp, cyp]); const pad = 3;
-    const box = [Math.max(0, (b.x0 - pad) * g), Math.max(0, (b.y0 - pad) * g), Math.min(c.width, (b.x1 + 1 + pad) * g), Math.min(c.height, (b.y1 + 1 + pad) * g)];
-    S.pendKey = key; S.pendGH = det.GH; S.pendMask = det.mask; S.aiMsg = 'AI로 다듬는 중';
-    samW.postMessage({ id, image: c.toDataURL('image/jpeg', 0.92), points: pts, labels: pts.map(() => 1), box });
+  }
+  function keepAt(M, gw, gh, x, y) {   // (x, y)를 품은 덩어리만 + 안쪽 구멍 메우기
+    if (x < 0 || y < 0 || x >= gw || y >= gh || !M[y * gw + x]) return null;
+    const N = gw * gh, L = new Uint8Array(N), st = [y * gw + x]; L[st[0]] = 1;
+    while (st.length) { const i = st.pop(), xx = i % gw; for (const j of [xx > 0 ? i - 1 : -1, xx < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (j >= 0 && j < N && M[j] && !L[j]) { L[j] = 1; st.push(j); } }
+    const O = new Uint8Array(N); const push = (i) => { if (!L[i] && !O[i]) { O[i] = 1; st.push(i); } };
+    for (let k = 0; k < gw; k++) { push(k); push((gh - 1) * gw + k); } for (let k = 0; k < gh; k++) { push(k * gw); push(k * gw + gw - 1); }
+    while (st.length) { const i = st.pop(), xx = i % gw; for (const j of [xx > 0 ? i - 1 : -1, xx < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (j >= 0 && j < N) push(j); }
+    for (let i = 0; i < N; i++) if (!O[i]) L[i] = 1;
+    return L;
   }
   function keepMain(M, gw, gh) {   // 가운데를 품은 덩어리만 + 안쪽 구멍 메우기
     const N = gw * gh, L = new Uint8Array(N), st = []; let seed = -1;
@@ -28383,6 +28417,34 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       }
     }
     return { prims, rem, gw, gh, box, ppc, dims };
+  }
+
+  /* ---------- 비스듬히 놓은 옷 (12-16) ----------
+     마스크의 긴 축이 세로에서 기운 각도를 재서, 옷을 똑바로 세운 격자에서 선을 계산한 뒤 그 각도로 되돌려 그려요.
+     옷이 가로로 더 길거나(긴소매 티를 편 것처럼) 거의 똑바르면 돌리지 않아요 */
+  function tiltOf(det) {
+    if (!det || !det.ok) return 0; const { mask: M, GW: gw, GH: gh } = det; let n = 0, mx = 0, my = 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (M[y * gw + x]) { n++; mx += x; my += y; }
+    if (n < 50) return 0; mx /= n; my /= n; let sxx = 0, syy = 0, sxy = 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (M[y * gw + x]) { const dx = x - mx, dy = y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    const tr = sxx + syy, dt = Math.sqrt((sxx - syy) ** 2 + 4 * sxy * sxy), l1 = (tr + dt) / 2, l2 = Math.max(1e-6, (tr - dt) / 2);
+    if (l1 / l2 < 1.6) return 0;                                   // 길쭉하지 않으면 기울기를 믿지 않아요
+    let t = 0.5 * Math.atan2(2 * sxy, sxx - syy) - Math.PI / 2; while (t > Math.PI / 2) t -= Math.PI; while (t <= -Math.PI / 2) t += Math.PI;
+    return Math.abs(t) > 0.7 || Math.abs(t) < 0.035 ? 0 : t;       // 40° 넘게 누우면(가로로 긴 옷) · 2° 안쪽이면 그대로
+  }
+  function upright(det, t) {   // 세운 격자 (정사각형 D×D, 옷 가운데가 격자 가운데)
+    const { mask: M, GW: gw, GH: gh } = det, D = Math.ceil(Math.hypot(gw, gh)) + 4, h = D / 2; let n = 0, mx = 0, my = 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (M[y * gw + x]) { n++; mx += x + 0.5; my += y + 0.5; }
+    mx /= n; my /= n; const co = Math.cos(t), si = Math.sin(t), U = new Uint8Array(D * D);
+    for (let v = 0; v < D; v++) for (let u = 0; u < D; u++) { const qx = u + 0.5 - h, qy = v + 0.5 - h, x = Math.floor(mx + co * qx - si * qy), y = Math.floor(my + si * qx + co * qy); if (x >= 0 && y >= 0 && x < gw && y < gh && M[y * gw + x]) U[v * D + u] = 1; }
+    const ud = finish(U, D, D), back = ([u, v]) => { const qx = u - h, qy = v - h; return [mx + co * qx - si * qy, my + si * qx + co * qy]; };
+    return { det: ud, back, fwd: (x, y) => { const dx = x - mx, dy = y - my; return [co * dx + si * dy + h, -si * dx + co * dy + h]; }, D };
+  }
+  function geoTilted(det, P, t) {   // 세운 격자에서 계산 → 원래 격자로
+    const up = upright(det, t); if (!up.det.ok) return null; const ub = up.det.box;
+    const g = P.mesh ? meshGeometry(up.det, P, ub) : geometry(up.det, P, ub), gw = det.GW, gh = det.GH, rem = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const [u, v] = up.fwd(x + 0.5, y + 0.5), ui = Math.floor(u), vi = Math.floor(v); if (ui >= 0 && vi >= 0 && ui < up.D && vi < up.D && g.rem[vi * up.D + ui]) rem[y * gw + x] = 1; }
+    return { ...g, prims: g.prims.map((p) => ({ ...p, pts: p.pts.map(up.back) })), dims: (g.dims || []).map((d) => ({ ...d, pts: d.pts.map(up.back) })), rem, gw, gh, box: det.box, edge: outline(up.det, ub).map(up.back), tilt: t };
   }
 
   /* ---------- 그리기 ---------- */
@@ -28506,16 +28568,19 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const P = S.plans[S.pi];
     if (S.det && S.box && P && (!S.frozen || !S.geo || S.adj)) {
       const b = { x0: Math.round(S.box.x0), y0: Math.round(S.box.y0), x1: Math.round(S.box.x1), y1: Math.round(S.box.y1) };
-      S.geo = smooth(P.mesh ? meshGeometry(S.det, P, b) : geometry(S.det, P, b)); S.geo.edge = outline(S.det, b); S.geo.gmask = S.det.ok ? S.det.mask : null;
+      if (S.tiltOf !== S.det) { const t = S.adj ? 0 : tiltOf(S.det); S.tilt = S.tiltOf && Math.abs(t - (S.tilt || 0)) < 0.15 && t ? S.tilt * 0.6 + t * 0.4 : t; S.tiltOf = S.det; }   // 프레임마다 조금씩 흔들리는 기울기는 섞어서
+      const tg = !S.adj && S.tilt ? geoTilted(S.det, P, S.tilt) : null;
+      S.geo = smooth(tg || (P.mesh ? meshGeometry(S.det, P, b) : geometry(S.det, P, b))); if (!tg) S.geo.edge = outline(S.det, b); S.geo.gmask = S.det.ok ? S.det.mask : null;
     }
     const c = cx; c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); c.fillStyle = '#0a0f1c'; c.fillRect(0, 0, v.cw, v.ch);
     const fw = F.width * v.k, fh = F.height * v.k;
     c.drawImage(F, v.ox, v.oy, fw, fh);
     if (!P) { msg('입은 옷이 없어요. 편집기에서 옷을 먼저 골라 주세요'); status('off'); return; }
     const det = S.det, lost = !S.adj && (!det || !det.ok) && !S.frozen;
-    if (lost) msg('옷을 평평하게 펴고, 옷 전체가 화면에 들어오게 비춰 주세요');
+    if (lost) msg('옷 전체가 화면에 들어오게 비춘 뒤, 화면에서 옷을 한 번 눌러 주세요');
     else if (!P.any) msg('이 옷은 길이나 모양을 바꾼 곳이 없어서 자를 선이 없어요');
     else if (S.adj) msg('네 모서리를 끌어 옷 맨 위와 맨 아래에 맞춰 주세요');
+    else if (!aiOn && !S.frozen && !S.aiMsg) msg('선이 옷과 안 맞으면 화면에서 옷을 한 번 눌러 주세요 (AI가 옷을 찾아요)');
     else msg('');
     status(lost ? 'find' : S.aiMsg ? 'ai' : S.frozen ? 'lock' : S.adj ? 'adj' : aiOn ? 'aiok' : 'live');
     // 방은 어둡게, 옷만 밝게 (프로젝터로 비춘 느낌)
@@ -28585,6 +28650,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 
   /* ---------- 직접 맞추기 (모서리 끌기) ---------- */
   cv.addEventListener('pointerdown', (ev) => {
+    if (!S.adj && S.view) { const r = cv.getBoundingClientRect(), g = toGrid(ev.clientX - r.left, ev.clientY - r.top); tapAI(g[0], g[1]); return; }   // 12-16: 옷을 누르면 AI가 그 옷을 찾아요
     if (!S.adj || !S.box || !S.view) return;
     const r = cv.getBoundingClientRect(), p = [ev.clientX - r.left, ev.clientY - r.top], b = S.box;
     const corners = [['x0', 'y0'], ['x1', 'y0'], ['x0', 'y1'], ['x1', 'y1']];
