@@ -13560,8 +13560,8 @@ function dyeSetup(m) {
     sh.fragmentShader = 'uniform vec3 uDye; uniform float uDyeOn, uBaseL;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  if (uDyeOn > 0.5) { float lum_ = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = uDye * clamp(lum_ / max(uBaseL, 0.02), 0.35, 1.8); }'); };
   mat.customProgramCacheKey = () => key0 + '_dye'; mat.needsUpdate = true; m.userData.dye = u;
 }
-const MX_TOP = { d: 0, s: 0, sless: false, nw: 2, rs: 1.5, sc: 1.5, nf: 0, nb: 0, nx: 0, ns: 0, wc: 0, wh: 0, ws: 0, tel: false };
-const MX_PANTS = { pd: 0, pt: 0, ph: 0, pel: false, wu: 0, wb: 0, bk: false, bc: 65, bg: 3, bh: 12, bs: 2, bb: 4 };
+const MX_TOP = { d: 0, s: 0, sless: false, nw: 2, rs: 1.5, sc: 1.5, nf: 0, nb: 0, nx: 0, ns: 0, wc: 0, wh: 0, ws: 0, tel: false, hb: 0, hr: 0, hf: 1.8, sr: 0 };   // hb 밑단 덧단 · hr 밑단 프릴 높이 · hf 프릴 풍성함 · sr 소매 프릴 (cm, 0 = 없음)
+const MX_PANTS = { pd: 0, pt: 0, ph: 0, pel: false, wu: 0, wb: 0, bk: false, bc: 65, bg: 3, bh: 12, bs: 2, bb: 4, pb: 0, pr: 0, pf: 1.8 };   // pb 밑단 덧단 · pr 밑단 프릴 · pf 풍성함
 const MX_NECK = [['0', '라운드'], ['1', '브이'], ['2', '유'], ['3', '스퀘어']];
 const num = (t) => { const a = String(t || '').match(/-?\d+(\.\d+)?/g); return a ? a.map(Number) : []; };
 class MeshEngine {
@@ -13579,8 +13579,8 @@ class MeshEngine {
     if (this.kind === 'top') return { mx: { ...MX_TOP }, hem: it.hemY, sleeve: it.sleeve, neck: { shape: 'round', ...it.neck }, take: 0, waist: 0, sTake: 0,
       band: { on: false, len: 8 }, ruffle: { on: false, h: 9, full: 1.8, tiers: 1 }, sBand: { on: false, len: 6 }, sRuffle: { on: false, h: 5, full: 1.8 }, panel: { on: false, w: 4 }, pockets: [], decos: [],
       fab: { body: { ...f }, sleeve: { ...f }, placket: { ...f }, band: { ...f }, ruffle: { ...f }, sBand: { ...f }, sRuffle: { ...f }, panel: { ...f }, pocket: { ...f } } };
-    return { mx: { ...MX_PANTS }, cut: 0, taper: 0, slim: 0, rise: 0, wear: 0, waist: 0, ela: false, hela: false, band: { on: false, len: 8 }, wband: { on: false, h: 4 }, decos: [],
-      fab: { body: { ...f }, band: { ...f }, wband: { ...f } } };
+    return { mx: { ...MX_PANTS }, cut: 0, taper: 0, slim: 0, rise: 0, wear: 0, waist: 0, ela: false, hela: false, band: { on: false, len: 8 }, ruffle: { on: false, h: 8, full: 1.8 }, wband: { on: false, h: 4 }, decos: [],
+      fab: { body: { ...f }, band: { ...f }, ruffle: { ...f }, wband: { ...f } } };
   }
   get s() { return S.items[this.id]; }
   get s0() { return DEF[this.id]; }
@@ -13605,7 +13605,10 @@ class MeshEngine {
       s.hem = it.hemY + m.d; s.sleeve = m.sless ? 0 : Math.max(0, it.sleeve - m.s);
       s.neck = { ...s.neck, shape: ['round', 'v', 'round', 'square'][m.ns] || 'round', w: it.neck.w + m.nx, df: it.neck.df + m.nf, db: it.neck.db + m.nb };
       s.take = m.wc; s.sTake = m.ws; s.waist = 0;
-    } else { s.cut = m.pd; s.taper = m.ph; s.slim = m.pt; s.rise = Math.max(0, -m.wu); s.hela = !!m.pel; s.ela = false; }
+      s.band = { ...s.band, on: (m.hb || 0) > 0, len: m.hb || s.band.len }; s.ruffle = { ...s.ruffle, on: (m.hr || 0) > 0, h: m.hr || s.ruffle.h, full: m.hf || 1.8, tiers: 1 };
+      s.sRuffle = { ...s.sRuffle, on: (m.sr || 0) > 0 && !m.sless, h: m.sr || s.sRuffle.h, full: 1.8 };
+    } else { s.cut = m.pd; s.taper = m.ph; s.slim = m.pt; s.rise = Math.max(0, -m.wu); s.hela = !!m.pel; s.ela = false;
+      s.band = { ...s.band, on: (m.pb || 0) > 0, len: m.pb || s.band.len }; s.ruffle = { ...(s.ruffle || { h: 8 }), on: (m.pr || 0) > 0, h: m.pr || 8, full: m.pf || 1.8 }; if (!s.fab.ruffle) s.fab.ruffle = { ...s.fab.body }; }
     try { this.applyFabrics(); } catch { /* 불러오기 전 */ }
   }
   build() {
@@ -13620,6 +13623,47 @@ class MeshEngine {
       C.$m('#bk').checked = !!m.bk; C.pantsApply();
     }
     this.ev = { bottom: this.kind === 'top' ? this.s.hem : this.it.hemY + this.s.cut };
+    try { this.buildAdds(); } catch (er) { console.warn('더하기', er); }
+  }
+  // 12-16 더하기 (혜진: 프릴·덧댈 원단): 스캔 옷의 지금 밑단(소매 끝·바지 다리 끝) 단면을 따라 덧단 띠와 프릴을 이어 붙여요.
+  //   단면 = 그 끝에서 1.2cm 안쪽 천 정점들의 위치를 끝 방향(a)에 수직인 면에 놓고, 중심에서 각도마다 가장 바깥 반지름 (96칸)
+  addRing(sel, a, te) {
+    const g = this.kind === 'top' ? this.core.G.geometry : this.core.PANTS.geometry, P0 = g.attributes.aRef.array, A = g.attributes.position.array, nV = P0.length / 3;
+    const ids = []; for (let v = 0; v < nV; v++) { if (!sel(v, P0)) continue; const t = P0[3 * v] * a.x + P0[3 * v + 1] * a.y + P0[3 * v + 2] * a.z; if (t <= te && t >= te - 0.012) ids.push(v); }
+    if (ids.length < 12) return null;
+    const c = new THREE.Vector3(); for (const v of ids) c.add(new THREE.Vector3(A[3 * v], A[3 * v + 1], A[3 * v + 2])); c.divideScalar(ids.length);
+    const e1 = Math.abs(a.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0); e1.addScaledVector(a, -e1.dot(a)).normalize(); const e2 = new THREE.Vector3().crossVectors(a, e1);
+    const NB = 96, r = new Float32Array(NB).fill(NaN), q = new THREE.Vector3();
+    for (const v of ids) { q.set(A[3 * v] - c.x, A[3 * v + 1] - c.y, A[3 * v + 2] - c.z); const x = q.dot(e1), y = q.dot(e2), k = Math.floor(((Math.atan2(y, x) + Math.PI) / TAU) * NB) % NB, d = Math.hypot(x, y); if (!(r[k] >= d)) r[k] = d; }
+    for (let k = 0; k < NB; k++) if (isNaN(r[k])) { let l = 1; while (l < NB && isNaN(r[(k - l + NB) % NB]) && isNaN(r[(k + l) % NB])) l++; const L_ = r[(k - l + NB) % NB], R_ = r[(k + l) % NB]; r[k] = isNaN(L_) ? R_ : isNaN(R_) ? L_ : (L_ + R_) / 2; }
+    const sm = r.map((_, k) => (r[(k + NB - 1) % NB] + 2 * r[k] + r[(k + 1) % NB]) / 4); let girth = 0; for (let k = 0; k < NB; k++) { const t0 = (k / NB) * TAU - Math.PI, t1 = ((k + 1) / NB) * TAU - Math.PI; girth += Math.hypot(sm[(k + 1) % NB] * Math.cos(t1) - sm[k] * Math.cos(t0), sm[(k + 1) % NB] * Math.sin(t1) - sm[k] * Math.sin(t0)); }
+    return { c: c.addScaledVector(a, -0.004), a, e1, e2, r: sm, girth: girth * 100 };   // girth: cm
+  }
+  addTube(R0, from, len, flare, full, out) {   // from·len: 끝에서 m (from 음수 = 끝보다 안쪽에서 시작해 이음새를 덮음)
+    const NB = R0.r.length, rows = [], nW = Math.max(8, Math.round(R0.girth / 6)), p = new THREE.Vector3();
+    for (let i = 0; i <= 8; i++) {
+      const sN = i / 8, t = from + sN * len, pts = [];
+      for (let j = 0; j <= NB; j++) { const k = j % NB, th = (k / NB) * TAU - Math.PI, add = 0.003 + (full > 1 ? len * (0.3 * (full - 1) * sN + 0.16 * (full - 1) * sN * Math.sin(nW * th)) : flare * sN);
+        const rr = R0.r[k] + add; p.copy(R0.c).addScaledVector(R0.a, t).addScaledVector(R0.e1, rr * Math.cos(th)).addScaledVector(R0.e2, rr * Math.sin(th)); pts.push(p.clone()); }
+      rows.push({ pts: pts.slice(0, NB), v: (sN * len * 100) / 10 });
+    }
+    return tubeGeo(rows, (R0.girth * (full > 1 ? full : 1)) / 10);
+  }
+  addMat(k) { const f = (this.s.fab && (this.s.fab[k] || this.s.fab.body)) || { c: this.it.color, p: 'solid' }; this.addMats = this.addMats || {}; const m = this.addMats[k] || (this.addMats[k] = newMat()); setFab(m, f); return m; }
+  buildAdds() {
+    if (!this.addG) { this.addG = new THREE.Group(); this.group.add(this.addG); }
+    clearGroup(this.addG); this.addR = {}; const m = this.s.mx, K = this.core.K, put = (geo, k) => this.addG.add(tag(new THREE.Mesh(geo, this.addMat(k)), this, k));
+    if (this.kind === 'top') {
+      const hb = (m.hb || 0) / 100, hr = (m.hr || 0) / 100, LAB = K.LAB;
+      if (hb > 0 || hr > 0) { const R0 = this.addRing((v) => !LAB[v], new THREE.Vector3(0, -1, 0), -(K.y0 + m.d / 100)); this.addR.hem = R0;
+        if (R0) { let at = -0.008; if (hb > 0) { put(this.addTube(R0, at, hb + 0.008, 0.004, 1), 'band'); at = hb - 0.008; } if (hr > 0) put(this.addTube(R0, at, hr + 0.008, 0, m.hf || 1.8), 'ruffle'); } }
+      const sr = (m.sr || 0) / 100;
+      if (sr > 0 && !m.sless) (K.SL || []).forEach((sl, k) => { const ds = m.s / 100, R0 = this.addRing((v) => LAB[v] === k + 1, sl.a, sl.c.dot(sl.a) + sl.tmax - ds); this.addR['s' + k] = R0; if (R0) put(this.addTube(R0, -0.008, sr + 0.008, 0, 1.8), 'sRuffle'); });
+    } else if (this.core.PANTS) {
+      const pb = (m.pb || 0) / 100, pr = (m.pr || 0) / 100, PP = K.PP; if (!(pb > 0 || pr > 0) || !PP || !PP.L) return;
+      PP.L.forEach((l, k) => { const R0 = this.addRing((v, P0) => PP.L.length < 2 || (P0[3 * v] < PP.gx) === (k === 0), l.a, l.c.dot(l.a) + l.tmax - (m.bk ? 0 : m.pd / 100)); this.addR['l' + k] = R0; if (!R0) return;
+        let at = -0.008; if (pb > 0) { put(this.addTube(R0, at, pb + 0.008, 0.003, 1), 'band'); at = pb - 0.008; } if (pr > 0) put(this.addTube(R0, at, pr + 0.008, 0, m.pf || 1.8), 'ruffle'); });
+    }
   }
   placeHandles() {}
   hemYOf(s = this.s) { return this.it.hemY + (s.cut || 0) + (s.wear || 0); }
@@ -13724,11 +13768,47 @@ class MeshEngine {
       h += `<h2>줄이기·맞춤 <em>${T_} · ${SKT ? '옆선' : '옆선·안솔기'}을 더 박아 통을 줄여요</em></h2>`;
       h += slider('mxPt', SKT ? '엉덩이 아래 둘레 줄이기' : '허벅지 둘레 줄이기 (양쪽)', 0, 25, 0.5, m.pt, 'cm', '') + slider('mxPh', SKT ? '밑단 둘레 줄이기' : '밑단 둘레 줄이기 (양쪽)', 0, 30, 0.5, m.ph, 'cm', '') + toggle('mxPel', '밑단 고무줄', m.pel, SKT ? '밑단을 조여 풍선처럼 부풀려요' : '조거처럼 밑단을 조여요');
       h += `<p class="hint">지금 둘레: ${escapeHTML(this.core.EL.pgirth ? this.core.EL.pgirth.textContent : '')}</p>`;
-    } else return `<h2>더하기 <em>${T_}</em></h2><p class="hint">스캔한 3D 옷에 덧단·포켓을 붙이는 기능은 아직 없어요. 자르기와 줄이기·맞춤에서 고칠 수 있어요.</p>`;
+    } else return this.addPanel();
     return h + this.patternBox();
+  }
+  addPanel() {   // 12-16 더하기: 덧단(다른 원단 덧대기) · 프릴
+    const m = this.s.mx, T_ = this.it.title, top = this.kind === 'top', noun = top ? '' : this.it.skirt ? '치마 ' : '바지 ';
+    const col = (k) => { const f = (this.s.fab && (this.s.fab[k] || this.s.fab.body)) || {}; return `<div class="sw-row" data-addc="${k}">${[[this.it.color, '원래 색'], ...SWATCH].map(([c, n]) => `<button class="swatch sm ${String(f.c).toLowerCase() === String(c).toLowerCase() ? 'on' : ''}" type="button" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"><i></i></button>`).join('')}</div>`; };
+    const row = (id, key, label, max, k, hint) => slider(id, label, 0, max, 0.5, m[key] || 0, 'cm', hint) + ((m[key] || 0) > 0 ? col(k) : '');
+    let h = `<h2>더하기 <em>${T_} · 끝에 천을 덧대거나 프릴을 달아요 (0이면 없음)</em></h2>`;
+    if (top) {
+      h += row('mxHb', 'hb', '밑단 덧단 (다른 원단 이어 붙이기)', 30, 'band', '기장을 늘리거나 배색 단을 붙여요');
+      h += row('mxHr', 'hr', '밑단 프릴', 20, 'ruffle', '');
+      if ((m.hr || 0) > 0) h += slider('mxHf', '프릴 풍성함 (천 길이 배수)', 1.3, 2.6, 0.1, m.hf || 1.8, '배', '');
+      h += m.sless ? '' : row('mxSr', 'sr', '소매 끝 프릴 (양쪽)', 12, 'sRuffle', '');
+    } else {
+      h += row('mxPb', 'pb', `${noun}밑단 덧단 (다른 원단 이어 붙이기)`, 30, 'band', '기장을 늘리거나 배색 단을 붙여요');
+      h += row('mxPr', 'pr', `${noun}밑단 프릴`, 20, 'ruffle', '');
+      if ((m.pr || 0) > 0) h += slider('mxPf', '프릴 풍성함 (천 길이 배수)', 1.3, 2.6, 0.1, m.pf || 1.8, '배', '');
+    }
+    const g = this.addInfo(); if (g.length) h += `<p class="hint">${g.map((x) => `${x.name} ${x.size} × ${x.n}장`).join(' · ')}</p>`;
+    return h;
+  }
+  addInfo() {   // 덧댈 천 크기 (설계서 재료 · 더하기 안내)
+    const m = this.s.mx, R = this.addR || {}, out = [], g = (r, d) => (r ? r.girth : d), f = (k) => fabLabel(this.s.fab[k] || this.s.fab.body);
+    if (this.kind === 'top') {
+      const G = round(g(R.hem, this.measures().hemG || 90), 0);
+      if ((m.hb || 0) > 0) out.push({ key: 'band', name: '밑단 덧단', size: `${round(G / 2 + 2, 0)} × ${round(m.hb + 3)}cm`, n: 2, area: (G / 2 + 2) * (m.hb + 3) * 2, fab: f('band'), G });
+      if ((m.hr || 0) > 0) { const L = round(G * (m.hf || 1.8) + 2, 0); out.push({ key: 'ruffle', name: '밑단 프릴', size: `${L} × ${round(m.hr + 3)}cm`, n: 1, area: L * (m.hr + 3), fab: f('ruffle'), G }); }
+      if ((m.sr || 0) > 0 && !m.sless) { const S_ = round(g(R.s0, 30), 0), L = round(S_ * 1.8 + 2, 0); out.push({ key: 'sRuffle', name: '소매 프릴', size: `${L} × ${round(m.sr + 3)}cm`, n: 2, area: L * (m.sr + 3) * 2, fab: f('sRuffle'), G: S_ }); }
+    } else {
+      const G = round(g(R.l0, 40), 0), legs = this.it.skirt ? 1 : 2;
+      if ((m.pb || 0) > 0) out.push({ key: 'band', name: '밑단 덧단', size: `${round(G / 2 + 2, 0)} × ${round(m.pb + 3)}cm`, n: 2 * legs, area: (G / 2 + 2) * (m.pb + 3) * 2 * legs, fab: f('band'), G });
+      if ((m.pr || 0) > 0) { const L = round(G * (m.pf || 1.8) + 2, 0); out.push({ key: 'ruffle', name: '밑단 프릴', size: `${L} × ${round(m.pr + 3)}cm`, n: legs, area: L * (m.pr + 3) * legs, fab: f('ruffle'), G }); }
+    }
+    return out;
   }
   bind() {
     const s = this.s, m = s.mx, num1 = (v) => (+v).toFixed(1);
+    { const RA = (id, key, label, unit = 'cm') => R(id, (v) => (m[key] = v), () => `${label} ${num1(m[key])}${unit}`, true);
+      RA('mxHb', 'hb', '밑단 덧단'); RA('mxHr', 'hr', '밑단 프릴'); RA('mxHf', 'hf', '프릴 풍성함', '배'); RA('mxSr', 'sr', '소매 프릴');
+      RA('mxPb', 'pb', '밑단 덧단'); RA('mxPr', 'pr', '밑단 프릴'); RA('mxPf', 'pf', '프릴 풍성함', '배');
+      document.querySelectorAll('[data-addc] [data-c]').forEach((b) => (b.onclick = () => { const k = b.closest('[data-addc]').dataset.addc; s.fab[k] = { ...(s.fab[k] || s.fab.body), c: b.dataset.c, p: 'solid' }; commit(`[더하기] ${({ band: '덧단', ruffle: '프릴', sRuffle: '소매 프릴' })[k]} 색: ${colorName(b.dataset.c)}`); })); }
     const RS = (id, key, label) => R(id, (v) => (m[key] = v), () => `${label} ${num1(m[key])}cm`, true);
     const TG = (id, key, label) => T(id, () => { m[key] = !m[key]; commit(`${label} ${m[key] ? '켜기' : '끄기'}`); });
     if (this.kind === 'top') {
@@ -13761,7 +13841,11 @@ class MeshEngine {
       if (m.pt > 0.4 || m.ph > 0.4) { st.push({ ph: '봉제', t: this.it.skirt ? '치마 통 줄이기' : '바지통 줄이기', d: `고친 패턴의 파란 점선을 따라 ${this.it.skirt ? '옆선' : '옆선·안솔기'}을 안쪽으로 더 박습니다. (${this.it.skirt ? '엉덩이 아래' : '허벅지'} ${round(m.pt)}cm · 밑단 ${round(m.ph)}cm)`, tools: '재봉틀, 오버록', min: 60, lv: 2 }); pat.push('옆선·안솔기 박음선'); }
       if (m.pel) st.push({ ph: '봉제', t: '밑단 고무줄 넣기', d: '밑단을 접어 고무줄 통로를 박고 고무줄을 넣어 조거처럼 조입니다.', tools: '옷핀, 고무줄', min: 30, lv: 1 });
     }
-    const ar = this.areas(); return { st, mat: [], pat, orig: ar.orig, kept: ar.kept, m: meas };
+    const adds = this.addInfo(), mat = adds.map(({ name, size, n, area, fab }) => ({ name, size, n, area: Math.round(area), fab }));
+    for (const x of adds) st.push(x.key === 'band'
+      ? { ph: '부착', t: `${x.name} 달기`, d: `${x.fab} 천을 ${x.size} ${x.n}장 잘라 옆선으로 이어 고리(둘레 약 ${x.G}cm)를 만들고, 밑단에 겉끼리 맞대 1cm 시접으로 박습니다. 덧단 밑은 2cm 접어 박습니다.`, tools: '재봉틀, 시침핀', min: 50, lv: 2 }
+      : { ph: '부착', t: `${x.name} 달기`, d: `${x.fab} 천을 ${x.size} ${x.n}장 잘라 아래를 말아 박고, 위쪽에 큰 땀 2줄로 개더를 잡아 둘레 약 ${x.G}cm에 맞춘 뒤 ${x.key === 'sRuffle' ? '소매 끝' : '밑단'}에 겹쳐 박습니다.`, tools: '재봉틀, 시침핀', min: 60, lv: 2 });
+    const ar = this.areas(); return { st, mat, pat, orig: ar.orig, kept: ar.kept, m: meas };
   }
 }
 
