@@ -11069,7 +11069,7 @@ const SCANFIT = (() => {
     it.geomTpl = it.geomTpl || it.geom; it.draftTpl = it.draftTpl || it.draft; it.geom = r.geom; it.draft = r.draft; it.scanFit = { trust: r.trust, meas: r.meas, note: r.note, at: new Date().toISOString() };
     return true;
   }
-  return { fitTee, apply, flat: { lscm, arap, bigPart, compact, upright } };   // 12-16: 소품 만들기 '원단화'도 같은 펼치기를 써요
+  return { fitTee, apply };
 })();
 const SCANFIT_ON = false;   // 스캔 패턴 실측 맞춤: 옷이 몸보다 커지는 문제로 잠시 끔 (코드는 남겨 둠)
 function scanFitUndo(it) { if (!it || !it.scanFit) return; if (it.geomTpl) it.geom = it.geomTpl; if (it.draftTpl) it.draft = it.draftTpl; delete it.geomTpl; delete it.draftTpl; delete it.scanFit; }   // 이미 맞춰 저장된 옷은 원래 패턴으로
@@ -20330,7 +20330,7 @@ function maxRect(grid, W, H) {                   // largest all-true rectangle i
   return [best[0], best[1], best[3], best[4]];
 }
 function sourceRects(e) {                        // usable rectangles of the garment's pattern pieces (cm, 1 cm grid)
-  // 12-16: 스캔한 3D 옷은 실제로 솔기를 뜯어 펼친 조각(원단화)에서 — 다 펼칠 때까지는 템플릿 패턴으로
+  // 12-16: 스캔한 3D 옷은 바닥에 눕혀 납작하게 편 앞판·뒤판(원단화)에서 — 다 계산할 때까지는 템플릿 패턴으로
   if (e instanceof MeshEngine) { const U = unpickOf(e); if (U && U.pieces) return U.pieces.map((q, i) => ({ name: q.name, w: q.rect[0], h: q.rect[1], pi: i })).filter((b) => b.w >= 6 && b.h >= 6); }
   const out = [], sc = e.it.scale || 1;
   for (const g of e.it.geom) {
@@ -20464,114 +20464,89 @@ function setUpcycle(on) {
   $('#simbar').hidden = on;
 }
 
-// ---------------- 12-16 원단화: 스캔한 3D 옷 → 솔기로 조각 나누기 → 조각마다 펼치기(LSCM + ARAP) → 펼친 조각이 소품 재료 ----------------
-//   앞뒤는 높이마다 가운데 z로, 바지 좌우는 가랑이 가운데 x로, 상의 소매는 편집기 소매 표시(LAB)로 나눠요.
-//   펼치기는 2cm 칸으로 점을 합친 가벼운 메시로 하고(조각마다 1~2초), 원래 정점은 자기 칸의 펼친 자리로 따라가요.
+// ---------------- 12-16 원단화: 스캔한 3D 옷을 바닥에 눕혀 납작하게 누른 모양 → 그 앞판·뒤판(두 겹)이 소품 재료 ----------------
+//   높이 2cm마다 단면 둘레(볼록 껍질)를 재고, 단면 둘레를 반으로 접은 폭으로 펴요: 앞쪽 반은 위 겹, 뒤쪽 반은 아래 겹.
+//   바지는 가랑이 아래에서 다리마다, 위에서는 몸통 하나로 재고(가랑이 아래 8cm에서 이어 붙임), 상의 소매는 몸판 옆선을 따라 밀려나요.
 const UNP = { by: {}, sim: null };
 function unpickOf(e) { const r = UNP.by[e.id]; if (!r && e.ready) unpickRun(e); return r && r.pieces ? r : null; }
-const triArea = (P, T) => T.reduce((s, t) => { const a = P[t[0]], b = P[t[1]], c = P[t[2]];
-  if (a.length === 2) return s + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return s + Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; }, 0);
-function planeOf(P) {   // 조각 점들을 가장 넓게 퍼진 두 방향(주성분) 평면에 비춘 2D 좌표
-  const m = [0, 0, 0]; for (const q of P) for (let j = 0; j < 3; j++) m[j] += q[j] / P.length;
-  const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (const q of P) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += (q[i] - m[i]) * (q[j] - m[j]);
-  const pw = (ex) => { let v = ex ? [ex[1], -ex[0] + 0.3, 0.7] : [0.3, 1, 0.2]; for (let it = 0; it < 60; it++) { let w = [0, 1, 2].map((i) => C[i][0] * v[0] + C[i][1] * v[1] + C[i][2] * v[2]); if (ex) { const d = w[0] * ex[0] + w[1] * ex[1] + w[2] * ex[2]; w = w.map((x, i) => x - d * ex[i]); } const l = Math.hypot(...w) || 1; v = w.map((x) => x / l); } return v; };
-  const e1 = pw(), e2 = pw(e1); return P.map((q) => { const d = [q[0] - m[0], q[1] - m[1], q[2] - m[2]]; return [d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], d[0] * e2[0] + d[1] * e2[1] + d[2] * e2[2]]; });
-}
+const hullPerim = (Q) => { if (Q.length < 3) return 0; const H = hull2(Q); let s = 0; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length]; s += Math.hypot(a[0] - b[0], a[1] - b[1]); } return s; };   // 단면 둘레 (볼록 껍질)
 async function unpickRun(e) {
   if (UNP.by[e.id]) return; const kind = e.kind === 'pants' ? 'pants' : 'top', src = e.core.flatSrc(kind); if (!src) return;
-  const rec = (UNP.by[e.id] = { busy: true, pieces: null, kind, src }), FL = SCANFIT.flat, n = src.P.length / 3, V = [];
-  for (let i = 0; i < n; i++) V.push([src.P[i * 3] * 100, src.P[i * 3 + 1] * 100, src.P[i * 3 + 2] * 100]);
-  const F = []; for (let i = 0; i < src.F.length; i += 3) F.push([src.F[i], src.F[i + 1], src.F[i + 2]]);
-  const fc = F.map((t) => [0, 1, 2].map((k) => (V[t[0]][k] + V[t[1]][k] + V[t[2]][k]) / 3)), ys = fc.map((c) => c[1]), ymin = Math.min(...ys), H = Math.max(...ys) - ymin || 1;
-  const med = (a) => { const q = a.slice().sort((x, y) => x - y); return q.length ? q[q.length >> 1] : 0; }, gx = med(fc.map((c) => c[0]));
-  const zcOf = (sel) => { const NB = 40, sum = new Float64Array(NB), cnt = new Float64Array(NB); fc.forEach((c, fi) => { if (!sel(fi)) return; const k = Math.min(NB - 1, Math.max(0, Math.floor((c[1] - ymin) / H * NB))); sum[k] += c[2]; cnt[k]++; });
-    const z = [...sum].map((v, k) => (cnt[k] ? v / cnt[k] : NaN)); for (let k = 0; k < NB; k++) if (isNaN(z[k])) { let d = 1; while (d < NB && isNaN(z[k - d] ?? NaN) && isNaN(z[k + d] ?? NaN)) d++; z[k] = !isNaN(z[k - d] ?? NaN) ? z[k - d] : z[k + d] ?? 0; }
-    return (y) => z[Math.min(NB - 1, Math.max(0, Math.floor((y - ymin) / H * NB)))]; };
-  let lab, names;
-  if (kind === 'pants') { const sd = fc.map((c) => (c[0] < gx ? 0 : 1)), zc = [0, 1].map((k) => zcOf((fi) => sd[fi] === k)); lab = fc.map((c, fi) => sd[fi] * 2 + (c[2] > zc[sd[fi]](c[1]) ? 0 : 1)); names = ['오른쪽 앞판', '오른쪽 뒤판', '왼쪽 앞판', '왼쪽 뒤판']; }
-  else {
-    const L = src.LAB && src.LAB.length === n ? src.LAB : null, low = V.filter((q) => q[1] < ymin + 0.3 * H).map((q) => q[0]).sort((a, b) => a - b), xl = low[Math.floor(low.length * 0.02)], xr = low[Math.floor(low.length * 0.98)];
-    const sl = F.map((t, fi) => { if (L) { const c = [0, 0, 0]; t.forEach((v) => c[L[v] || 0]++); return c[1] >= 2 ? 1 : c[2] >= 2 ? 2 : 0; } const c = fc[fi]; return c[1] > ymin + 0.35 * H && c[0] < xl - 1 ? 1 : c[1] > ymin + 0.35 * H && c[0] > xr + 1 ? 2 : 0; });
-    const zc = zcOf((fi) => sl[fi] === 0), zs = [1, 2].map((k) => med(fc.filter((c, fi) => sl[fi] === k).map((c) => c[2])));
-    lab = fc.map((c, fi) => (sl[fi] === 0 ? (c[2] > zc(c[1]) ? 0 : 1) : sl[fi] === 1 ? (c[2] > zs[0] ? 2 : 3) : c[2] > zs[1] ? 4 : 5)); names = ['앞판', '뒤판', '오른 소매 앞', '오른 소매 뒤', '왼 소매 앞', '왼 소매 뒤'];
-  }
+  const rec = (UNP.by[e.id] = { busy: true, pieces: null, kind, src }); await new Promise((r) => setTimeout(r, 0));
+  const n = src.P.length / 3, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
+  for (let i = 0; i < n; i++) { X[i] = src.P[i * 3] * 100; Y[i] = src.P[i * 3 + 1] * 100; Z[i] = src.P[i * 3 + 2] * 100; }
+  let ymin = 1e9, ymax = -1e9; for (let i = 0; i < n; i++) { ymin = Math.min(ymin, Y[i]); ymax = Math.max(ymax, Y[i]); }
+  const BH = 2, NB = Math.ceil((ymax - ymin) / BH) + 1, bin = (y) => Math.min(NB - 1, Math.max(0, Math.floor((y - ymin) / BH)));
+  const xs = Array.from(X).sort((a, b) => a - b), gx = xs[n >> 1], L = src.LAB && src.LAB.length === n ? src.LAB : null;
+  // 무리: 0·1 = 바지 오른·왼 다리 (가랑이 아래), 2 = 몸통, 3 = 소매(상의)
+  let crotch = -1e9; if (kind === 'pants') { const near = new Float64Array(NB), all = new Float64Array(NB); for (let i = 0; i < n; i++) { const k = bin(Y[i]); all[k]++; if (Math.abs(X[i] - gx) < 1.5) near[k]++; }
+    let k = 0; while (k < NB - 1 && (!all[k] || near[k] / all[k] < 0.03)) k++; crotch = ymin + k * BH; }
+  const grp = new Uint8Array(n); for (let i = 0; i < n; i++) grp[i] = L && L[i] ? 3 : Y[i] < crotch ? (X[i] < gx ? 0 : 1) : 2;
+  const ring = [0, 1, 2].map(() => Array.from({ length: NB }, () => []));
+  for (let i = 0; i < n; i++) if (grp[i] < 3) ring[grp[i]][bin(Y[i])].push([X[i], Z[i]]);
+  const prm = ring.map((R) => { const o = R.map((Q) => { if (Q.length < 6) return null; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of Q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, G: hullPerim(Q), x0, x1 }; });
+    for (let k = 0; k < NB; k++) if (!o[k]) { let d = 1; while (d < NB && !o[k - d] && !o[k + d]) d++; o[k] = o[k - d] || o[k + d] || null; }
+    return o.map((q, k) => { if (!q) return null; const w = [o[k - 1], q, o[k + 1]].filter(Boolean), m = (f) => w.reduce((a, b) => a + f(b), 0) / w.length; return { cx: m((b) => b.cx), cz: m((b) => b.cz), G: m((b) => b.G), x0: q.x0, x1: q.x1 }; }); });
+  const press = (i, g, k) => { const p = prm[g][k]; if (!p) return [X[i], 0]; const dx = X[i] - p.cx, dz = Z[i] - p.cz, ph = Math.abs(Math.atan2(dz, dx)); return [p.cx + (p.G / 4) * (1 - 2 * ph / Math.PI), (dz >= 0 ? 1 : -1) * (0.3 + 1.1 * Math.sin(ph))]; };
+  const FX = new Float32Array(n), FZ = new Float32Array(n);   // 눕힌 모양: FX 가로(cm), FZ 겹 높이(+ 앞판 위 겹, − 뒤판 아래 겹), 세로는 Y 그대로
+  for (let i = 0; i < n; i++) { const k = bin(Y[i]), g = grp[i];
+    if (g < 2) { const a = press(i, g, k), w = Math.max(0, 1 - (crotch - Y[i]) / 8); if (w > 0 && prm[2][bin(crotch)]) { const b = press(i, 2, bin(crotch)); a[0] = a[0] * (1 - w) + b[0] * w; a[1] = a[1] * (1 - w) + b[1] * w; } FX[i] = a[0]; FZ[i] = a[1]; }
+    else if (g === 2) { const a = press(i, 2, k); FX[i] = a[0]; FZ[i] = a[1]; }
+    else { const p = prm[2][k] || prm[2].find(Boolean), sh = X[i] > p.cx ? p.cx + p.G / 4 - p.x1 : p.cx - p.G / 4 - p.x0; let cz = 0, c = 0; for (const q of ring[2][k] || []) { cz += q[1]; c++; } FX[i] = X[i] + sh; FZ[i] = (Z[i] >= (c ? cz / c : p.cz) ? 1 : -1) * 1.2; } }
+  // 소품 재료: 겹마다(앞판 = 위, 뒤판 = 아래) 왼·오른 반쪽(바지) 또는 몸판·소매(상의)의 1cm 원단 지도 → 가장 큰 직사각형
+  const F = src.F, defs = kind === 'pants' ? [['오른쪽 앞판', (i) => FX[i] < gx, 1], ['오른쪽 뒤판', (i) => FX[i] < gx, -1], ['왼쪽 앞판', (i) => FX[i] >= gx, 1], ['왼쪽 뒤판', (i) => FX[i] >= gx, -1]]
+    : [['앞판', (i) => grp[i] === 2, 1], ['뒤판', (i) => grp[i] === 2, -1], ['오른 소매', (i) => grp[i] === 3 && X[i] < gx, 1], ['왼 소매', (i) => grp[i] === 3 && X[i] >= gx, 1]];
+  let fx0 = 1e9; for (let i = 0; i < n; i++) fx0 = Math.min(fx0, FX[i]);
   const out = [];
-  for (let k = 0; k < names.length; k++) {
-    await new Promise((r) => setTimeout(r, 0));   // 조각마다 화면에 숨 돌릴 틈
-    try {
-      let T = F.filter((_, fi) => lab[fi] === k); if (T.length < 50) continue;
-      const G2 = 2, cell = new Map(), rep = new Int32Array(n).fill(-1), Pc = [], cn = [];
-      for (const t of T) for (const v of t) if (rep[v] < 0) { const key = Math.floor(V[v][0] / G2) + ',' + Math.floor(V[v][1] / G2) + ',' + Math.floor(V[v][2] / G2); if (!cell.has(key)) { cell.set(key, Pc.length); Pc.push([0, 0, 0]); cn.push(0); } const c = cell.get(key); rep[v] = c; Pc[c][0] += V[v][0]; Pc[c][1] += V[v][1]; Pc[c][2] += V[v][2]; cn[c]++; }
-      Pc.forEach((q, i) => { q[0] /= cn[i]; q[1] /= cn[i]; q[2] /= cn[i]; });
-      const seen = new Set(); let T2 = []; for (const t of T) { const q = t.map((v) => rep[v]); if (q[0] === q[1] || q[1] === q[2] || q[0] === q[2]) continue; const key = q.slice().sort((a, b) => a - b).join(','); if (seen.has(key)) continue; seen.add(key); T2.push(q); }
-      const ec = new Map(); T2.forEach((t) => { for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], kk = a < b ? a + ',' + b : b + ',' + a; ec.set(kk, (ec.get(kk) || 0) + 1); } });
-      T2 = T2.filter((t) => [0, 1, 2].every((q) => { const a = t[q], b = t[(q + 1) % 3]; return ec.get(a < b ? a + ',' + b : b + ',' + a) <= 2; }));
-      const cc = FL.compact(Pc, FL.bigPart(T2), Pc.map((_, i) => i)); if (cc.T.length < 30) continue;
-      // 펼치기 시작점 두 가지(LSCM · 조각 평면에 비춘 모양)로 ARAP를 돌려, 덜 접히고 넓이가 3D와 가까운 쪽을 써요 (조각에 구멍·고리가 있으면 LSCM이 접혀요)
-      const a3 = triArea(cc.P, cc.T), score = (U) => { let fl = 0, pos = 0; for (const t of cc.T) { const a = U[t[0]], b = U[t[1]], c = U[t[2]], d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (d > 0) pos++; else fl++; } return Math.min(pos, fl) / cc.T.length + Math.abs(triArea(U, cc.T) / a3 - 1); };
-      let U = [FL.lscm(cc.P, cc.T), planeOf(cc.P)].map((u0) => FL.arap(cc.P, cc.T, u0, 15)).reduce((a, b) => (score(b) < score(a) ? b : a)); U = FL.upright(cc.P, U, cc.T);
-      const cI = new Int32Array(Pc.length).fill(-1); cc.src.forEach((si, i) => (cI[si] = i));
-      const vids = [...new Set(T.flat())], FU = new Map();
-      for (const v of vids) { let c = cI[rep[v]]; if (c < 0) { let bd = 1e18; cc.P.forEach((q, i) => { const d = (q[0] - V[v][0]) ** 2 + (q[1] - V[v][1]) ** 2 + (q[2] - V[v][2]) ** 2; if (d < bd) { bd = d; c = i; } }); } FU.set(v, U[c]); }
-      const dl = (a, b) => Math.hypot(V[a][0] - V[b][0], V[a][1] - V[b][1], V[a][2] - V[b][2]), fd = (a, b) => Math.hypot(FU.get(a)[0] - FU.get(b)[0], FU.get(a)[1] - FU.get(b)[1]);
-      T = T.filter((t) => [0, 1, 2].every((q) => fd(t[q], t[(q + 1) % 3]) <= dl(t[q], t[(q + 1) % 3]) * 1.6 + 2.5));   // 펼친 자리가 멀리 튄 삼각형(가시처럼 늘어난 것)은 빼요
-      { const keep = new Set(T.flat()); for (const v of [...FU.keys()]) if (!keep.has(v)) FU.delete(v); }
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of FU.values()) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
-      for (const [v, q] of FU) FU.set(v, [q[0] - x0, q[1] - y0]);
-      const W = Math.ceil(x1 - x0) + 1, Hh = Math.ceil(y1 - y0) + 1, grid = new Uint8Array(W * Hh);   // 1cm 칸 원단 지도 (위가 y 큰 쪽 → 칸 줄은 위에서부터)
-      for (const t of T) { const a = FU.get(t[0]), b = FU.get(t[1]), c = FU.get(t[2]), gx0 = Math.floor(Math.min(a[0], b[0], c[0])), gx1 = Math.ceil(Math.max(a[0], b[0], c[0])), gy0 = Math.floor(Math.min(a[1], b[1], c[1])), gy1 = Math.ceil(Math.max(a[1], b[1], c[1]));
-        const d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(d) < 1e-9) continue;
-        for (let yy = gy0; yy <= gy1; yy++) for (let xx = gx0; xx <= gx1; xx++) { const px = xx + 0.5, py = yy + 0.5, l1 = ((px - a[0]) * (c[1] - a[1]) - (py - a[1]) * (c[0] - a[0])) / d, l2 = ((b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0])) / d;
-          if (l1 >= -0.05 && l2 >= -0.05 && l1 + l2 <= 1.05 && xx >= 0 && yy >= 0 && xx < W && yy < Hh) grid[(Hh - 1 - yy) * W + xx] = 1; } }
-      { // 스캔 메시의 작은 구멍·틈은 실제 원단이 아니니 메워요: 1칸 닫기(팽창→침식) 후, 바깥과 이어지지 않은 빈칸은 모두 원단
-        const at = (G, x, y) => (x < 0 || y < 0 || x >= W || y >= Hh ? 0 : G[y * W + x]), dil = new Uint8Array(W * Hh);
-        for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) dil[y * W + x] = at(grid, x, y) || at(grid, x - 1, y) || at(grid, x + 1, y) || at(grid, x, y - 1) || at(grid, x, y + 1) ? 1 : 0;
-        for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) grid[y * W + x] = at(dil, x, y) && (x === 0 || at(dil, x - 1, y)) && (x === W - 1 || at(dil, x + 1, y)) && (y === 0 || at(dil, x, y - 1)) && (y === Hh - 1 || at(dil, x, y + 1)) ? 1 : grid[y * W + x];
-        const out = new Uint8Array(W * Hh), st = []; for (let x = 0; x < W; x++) st.push(x, (Hh - 1) * W + x); for (let y = 0; y < Hh; y++) st.push(y * W, y * W + W - 1);
-        while (st.length) { const i = st.pop(); if (out[i] || grid[i]) continue; out[i] = 1; const x = i % W, y = (i / W) | 0; if (x > 0) st.push(i - 1); if (x < W - 1) st.push(i + 1); if (y > 0) st.push(i - W); if (y < Hh - 1) st.push(i + W); }
-        for (let i = 0; i < grid.length; i++) if (!out[i]) grid[i] = 1; }
-      let area = 0; for (const g of grid) area += g;
-      const rect = maxRect(grid, W, Hh); out.push({ name: names[k], T, FU, W, H: Hh, grid, area, rect });
-    } catch (err) { console.warn('[원단화]', names[k], err); }
+  for (const [name, sel, lay] of defs) {
+    const T = []; for (let t = 0; t < F.length; t += 3) { const a = F[t], b = F[t + 1], c = F[t + 2]; if (sel(a) && sel(b) && sel(c) && Math.sign(FZ[a] + FZ[b] + FZ[c]) === lay) T.push(a, b, c); }
+    if (T.length < 150) continue; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const v of T) { x0 = Math.min(x0, FX[v]); x1 = Math.max(x1, FX[v]); y0 = Math.min(y0, Y[v]); y1 = Math.max(y1, Y[v]); }
+    const W = Math.ceil(x1 - x0) + 1, Hh = Math.ceil(y1 - y0) + 1, grid = new Uint8Array(W * Hh);   // 칸 줄은 위(허리·어깨)에서부터
+    for (let t = 0; t < T.length; t += 3) { const P3 = [T[t], T[t + 1], T[t + 2]].map((v) => [FX[v] - x0, Y[v] - y0]), [a, b, c] = P3, d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(d) < 1e-9) continue;
+      for (let yy = Math.floor(Math.min(a[1], b[1], c[1])); yy <= Math.ceil(Math.max(a[1], b[1], c[1])); yy++) for (let xx = Math.floor(Math.min(a[0], b[0], c[0])); xx <= Math.ceil(Math.max(a[0], b[0], c[0])); xx++) {
+        const px = xx + 0.5, py = yy + 0.5, l1 = ((px - a[0]) * (c[1] - a[1]) - (py - a[1]) * (c[0] - a[0])) / d, l2 = ((b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0])) / d;
+        if (l1 >= -0.05 && l2 >= -0.05 && l1 + l2 <= 1.05 && xx >= 0 && yy >= 0 && xx < W && yy < Hh) grid[(Hh - 1 - yy) * W + xx] = 1; } }
+    { // 스캔 메시의 작은 구멍은 실제 원단이 아니니 메워요: 바깥과 이어지지 않은 빈칸은 원단
+      const ext = new Uint8Array(W * Hh), st = []; for (let x = 0; x < W; x++) st.push(x, (Hh - 1) * W + x); for (let y = 0; y < Hh; y++) st.push(y * W, y * W + W - 1);
+      while (st.length) { const i = st.pop(); if (ext[i] || grid[i]) continue; ext[i] = 1; const x = i % W, y = (i / W) | 0; if (x > 0) st.push(i - 1); if (x < W - 1) st.push(i + 1); if (y > 0) st.push(i - W); if (y < Hh - 1) st.push(i + W); }
+      for (let i = 0; i < grid.length; i++) if (!ext[i]) grid[i] = 1; }
+    let area = 0; for (const g of grid) area += g;
+    out.push({ name, lay, W, H: Hh, x0: x0 - fx0, top: ymax - y1, grid, area, rect: maxRect(grid, W, Hh) });
   }
-  rec.pieces = out; rec.busy = false; try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ }
+  Object.assign(rec, { FX, FZ, fx0, ymax, pieces: out, busy: false }); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ }
 }
-// 뜯어 펼치기 시뮬레이션: 옷 조각들이 솔기에서 벌어지고 → 작업대 위로 내려앉아 평평해지고 → 소품 재단선이 그려져요
+// 눕히기 시뮬레이션: 서 있던 옷이 → 납작하게 눌리며 뒤로 눕고 → 작업대 위에 펴지면 → 소품 재단선(빨간 점선, 아래 겹은 옅게)이 그려져요
 function unpickShow(on) {
   const S0 = UNP.sim; if (S0) { scene.remove(S0.g); S0.g.traverse((o) => o.geometry && o.geometry.dispose()); cancelAnimationFrame(S0.raf); UNP.sim = null; }
   if (UPC.g) UPC.g.visible = !on; if (!on) { camPreset(25, 150, 100); return; }
-  const e = EDIT, U = e && UNP.by[e.id]; if (!U || !U.pieces || !U.pieces.length) return;
-  const m = U.src.mesh, uvA = m.geometry.attributes.uv, map = m.material && m.material.map;
+  const e = EDIT, U = e && UNP.by[e.id]; if (!U || !U.pieces) return;
+  const m = U.src.mesh, uvA = m.geometry.attributes.uv, map = m.material && m.material.map, P0 = U.src.P, n = P0.length / 3;
   const mat = new THREE.MeshStandardMaterial({ map: map || null, color: map ? 0xffffff : 0x5d7fb5, side: THREE.DoubleSide, roughness: 0.9 });
   if (!map) setFab(mat, e.s.fab ? e.s.fab[e.kind === 'skirt' ? 'yoke' : 'body'] || { c: '#5d7fb5' } : { c: '#5d7fb5' });
-  // 옷 정점을 월드 좌표로 (편집기 화면에 서 있던 그 자리에서 시작) → 작업대는 옷 밑단 바로 아래, 옷 가운데에 놓여요
-  m.updateMatrixWorld(true); const P0 = U.src.P, nV = P0.length / 3, WP = new Float32Array(nV * 3), v3 = new THREE.Vector3(), gc = [0, 0, 0]; let ymin = 1e9;
-  for (let i = 0; i < nV; i++) { v3.set(P0[i * 3], P0[i * 3 + 1], P0[i * 3 + 2]).applyMatrix4(m.parent.matrixWorld); WP[i * 3] = v3.x; WP[i * 3 + 1] = v3.y; WP[i * 3 + 2] = v3.z; gc[0] += v3.x / nV; gc[2] += v3.z / nV; ymin = Math.min(ymin, v3.y); }
-  const g = new THREE.Group(), TY = ymin - 1, gap = 6, maxH = Math.max(...U.pieces.map((q) => q.H)), totW = U.pieces.reduce((a, q) => a + q.W, 0) + gap * (U.pieces.length - 1); let ox = gc[0] - totW / 2;
-  const table = new THREE.Mesh(new THREE.BoxGeometry(totW + 24, 3, maxH + 24), new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.8 })); table.position.set(gc[0], TY - 1.6, gc[2]); g.add(table);
-  const P = WP;
-  const parts = U.pieces.map((q) => {
-    const vids = [...q.FU.keys()], li = new Map(vids.map((v, i) => [v, i])), A = new Float32Array(vids.length * 3), B = new Float32Array(vids.length * 3), uv = new Float32Array(vids.length * 2), cen = [0, 0, 0];
-    vids.forEach((v, i) => { A[i * 3] = P[v * 3]; A[i * 3 + 1] = P[v * 3 + 1]; A[i * 3 + 2] = P[v * 3 + 2]; for (let j = 0; j < 3; j++) cen[j] += A[i * 3 + j] / vids.length;
-      const f = q.FU.get(v); B[i * 3] = ox + f[0]; B[i * 3 + 1] = TY + 0.3; B[i * 3 + 2] = gc[2] + q.H / 2 - f[1]; if (uvA) { uv[i * 2] = uvA.getX(v); uv[i * 2 + 1] = uvA.getY(v); } else { uv[i * 2] = f[0] / 10; uv[i * 2 + 1] = f[1] / 10; } });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(A.slice(), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(q.T.flatMap((t) => t.map((v) => li.get(v)))); geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, mat); g.add(mesh); const o = ox; ox += q.W + gap;
-    const dir = [cen[0] - gc[0], 0, cen[2] - gc[2]], dl = Math.hypot(dir[0], dir[2]) || 1; return { q, geo, A, B, ox: o, push: [dir[0] / dl * 12, 4, dir[2] / dl * 12] };
-  });
-  // 소품 재단선 (빨간 점선): 각 조각의 가장 큰 네모 안에 배치된 소품 조각
-  const pl = UPC.last || upcPlan(), red = new THREE.LineDashedMaterial({ color: 0xd4462a, dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0 }), cutG = new THREE.Group(); g.add(cutG);
-  pl.bins.forEach((b, bi) => { const pt = parts[b.pi]; if (!pt) return; const r = pt.q.rect; for (const it of pl.res.placed[bi]) { const x0 = pt.ox + r[2] + it.x, zt = gc[2] - pt.q.H / 2 + r[3] + it.y, y = TY + 0.6;
-    const L = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[x0, zt], [x0 + it.w, zt], [x0 + it.w, zt + it.h], [x0, zt + it.h], [x0, zt]].map(([x, z]) => new THREE.Vector3(x, y, z))), red); L.computeLineDistances(); cutG.add(L); } });
+  m.updateMatrixWorld(true); const M = m.parent.matrixWorld, sc = new THREE.Vector3().setFromMatrixScale(M).x / 100, tx = M.elements[12], v3 = new THREE.Vector3(), A = new Float32Array(n * 3);   // sc: cm → 월드
+  let cz = 0, yb = 1e9, yt = -1e9; for (let i = 0; i < n; i++) { v3.set(P0[i * 3], P0[i * 3 + 1], P0[i * 3 + 2]).applyMatrix4(M); A[i * 3] = v3.x; A[i * 3 + 1] = v3.y; A[i * 3 + 2] = v3.z; cz += v3.z / n; yb = Math.min(yb, v3.y); yt = Math.max(yt, v3.y); }
+  // 축: 밑단 바닥(y = yb − 1.4), 옷 앞뒤 가운데 z. 서 있는 채로 납작하게 누른 모양 S → 축을 중심으로 뒤로 90° 눕히면 작업대 위 (허리가 안쪽, 앞판이 위)
+  const Hc = yt - yb, py = yb - 1.4 * sc, TY = py - 1.6 * sc, S = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { S[i * 3] = tx + U.FX[i] * sc; S[i * 3 + 1] = A[i * 3 + 1] - 1.4 * sc; S[i * 3 + 2] = cz + U.FZ[i] * sc; }
+  const x0w = tx + U.fx0 * sc, wTot = U.pieces.reduce((a, q) => Math.max(a, q.x0 + q.W), 0) * sc, mx = x0w + wTot / 2, g = new THREE.Group();
+  const table = new THREE.Mesh(new THREE.BoxGeometry(wTot + 30, 3, Hc + 30), new THREE.MeshStandardMaterial({ color: 0xd8c3a0, roughness: 0.8 })); table.position.set(mx, TY - 1.5, cz - Hc / 2); g.add(table);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(A.slice(), 3)); if (uvA && uvA.count === n) geo.setAttribute('uv', uvA); const Fi = U.src.F, idx = [], d3 = (a, b, Q) => Math.hypot(Q[a * 3] - Q[b * 3], Q[a * 3 + 1] - Q[b * 3 + 1], Q[a * 3 + 2] - Q[b * 3 + 2]);
+  for (let t = 0; t < Fi.length; t += 3) { const v = [Fi[t], Fi[t + 1], Fi[t + 2]]; if ([0, 1, 2].every((j) => d3(v[j], v[(j + 1) % 3], S) <= d3(v[j], v[(j + 1) % 3], A) * 2.5 + 2 * sc)) idx.push(...v); }   // 눌러 펴며 크게 늘어나는 삼각형(가랑이 사이 막)은 빼요
+  geo.setIndex(idx); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, mat));
+  // 소품 재단선: 조각의 1cm 칸(위 = 허리·어깨) → 작업대 위 자리 · 아래 겹(뒤판)은 옅게
+  const pl = UPC.last || upcPlan(), reds = [];
+  pl.bins.forEach((b, bi) => { const q = U.pieces[b.pi]; if (!q) return; const r = q.rect, up = q.lay > 0, red = new THREE.LineDashedMaterial({ color: 0xd4462a, dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0 }); red.userData.max = up ? 1 : 0.35; reds.push(red);
+    for (const it of pl.res.placed[bi]) { const X0 = x0w + (q.x0 + r[2] + it.x) * sc, Z0 = cz - Hc + (q.top + r[3] + it.y) * sc, y = py + (up ? 2.6 : 1.8) * sc;
+      const Ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[0, 0], [it.w, 0], [it.w, it.h], [0, it.h], [0, 0]].map(([x, z]) => new THREE.Vector3(X0 + x * sc, y, Z0 + z * sc))), red); Ln.computeLineDistances(); g.add(Ln); } });
   scene.add(g); controls.autoRotate = false;   // 앞쪽 위에서 작업대를 내려다봐요
-  const dist = Math.max(170, totW * 1.15); camera.position.set(gc[0], TY + dist * 0.72, gc[2] + dist * 0.7); controls.target.set(gc[0], TY + 12, gc[2]); controls.update();
-  const sim = (UNP.sim = { g, raf: 0 }), t0 = performance.now(), ease = (x) => x * x * (3 - 2 * x);
-  const step = () => { const t = (performance.now() - t0) / 1000, a = ease(Math.min(1, t / 1.2)), b = ease(Math.max(0, Math.min(1, (t - 1.2) / 2.6)));
-    for (const pt of parts) { const pos = pt.geo.attributes.position.array, n = pos.length / 3; for (let i = 0; i < n; i++) { const fl = 1 - b, lift = Math.sin(Math.PI * b) * 18;
-        for (let j = 0; j < 3; j++) pos[i * 3 + j] = (pt.A[i * 3 + j] + pt.push[j] * a) * fl + pt.B[i * 3 + j] * b + (j === 1 ? lift * fl * 0.6 + Math.abs(Math.sin(i * 0.37 + t * 5)) * 0.4 * fl * b : 0); }
-      pt.geo.attributes.position.needsUpdate = true; if (b > 0 && b < 1) pt.geo.computeVertexNormals(); }
-    red.opacity = Math.max(0, Math.min(1, (t - 4) / 0.6));
-    if (t < 4.8) sim.raf = requestAnimationFrame(step); else for (const pt of parts) pt.geo.computeVertexNormals(); };
+  const dist = Math.max(wTot, Hc) * 2.5; camera.position.set(mx, TY + dist * 0.78, cz - Hc / 2 + dist * 0.6); controls.target.set(mx, TY + 10, cz - Hc / 2); controls.update();
+  const sim = (UNP.sim = { g, raf: 0 }), t0 = performance.now(), ease = (x) => x * x * (3 - 2 * x), pos = geo.attributes.position.array;
+  const step = () => { const t = (performance.now() - t0) / 1000, f = ease(Math.min(1, Math.max(0, (t - 0.3) / 1.6))), r = ease(Math.min(1, Math.max(0, (t - 1.4) / 2))), al = -Math.PI / 2 * r, ca = Math.cos(al), sa = Math.sin(al), lift = Math.sin(Math.PI * r) * 6 * sc;
+    for (let i = 0; i < n; i++) { const k = i * 3, qy = A[k + 1] + (S[k + 1] - A[k + 1]) * f - py, qz = A[k + 2] + (S[k + 2] - A[k + 2]) * f - cz;
+      pos[k] = A[k] + (S[k] - A[k]) * f; pos[k + 1] = py + qy * ca - qz * sa + lift; pos[k + 2] = cz + qy * sa + qz * ca; }
+    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+    for (const red of reds) red.opacity = red.userData.max * Math.max(0, Math.min(1, (t - 3.4) / 0.6));
+    if (t < 4.2) sim.raf = requestAnimationFrame(step); };
   sim.raf = requestAnimationFrame(step);
 }
 
@@ -20582,8 +20557,8 @@ function upcPanel() {
     <div class="sk-card upc-card"><div class="sk-goal"><span>크기</span><b>${escapeHTML(TT.n)}</b><small>슬라이더를 움직이면 3D가 바로 바뀌어요.</small></div>
     ${TT.params.map(([id, label, , mn, mx]) => slider('upc_' + id, label, mn, mx, 1, p[id], 'cm')).join('')}
     ${toggle('upcPatch', '조각 이어 붙여 만들기 (패치워크)', UPC.patch, '옷 조각이 작으면 2~6조각으로 나눠 잘라 이어 붙여요')}</div>
-    ${EDIT instanceof MeshEngine ? (() => { const U = UNP.by[EDIT.id]; return `<div class="sk-card upc-card"><div class="sk-goal"><span>원단화</span><b>${U && U.pieces ? `솔기를 뜯어 펼친 조각 ${U.pieces.length}장` : '3D 옷을 솔기대로 뜯어 펼치는 중'}</b><small>${U && U.pieces ? U.pieces.map((q) => `${escapeHTML(q.name)} ${q.W}×${q.H}cm`).join(' · ') : '조각마다 1~2초 걸려요. 다 펴지면 그 조각으로 원단을 다시 계산해요.'}</small></div>
-      ${U && U.pieces ? `<div class="mk-chips"><button type="button" class="chip ${UNP.sim ? 'on' : ''}" id="unpPlay">${UNP.sim ? '다시 보기' : '▶ 솔기 뜯어 펼치기'}</button>${UNP.sim ? '<button type="button" class="chip" id="unpItem">완성 소품 보기</button>' : ''}</div>` : ''}</div>`; })() : ''}
+    ${EDIT instanceof MeshEngine ? (() => { const U = UNP.by[EDIT.id]; return `<div class="sk-card upc-card"><div class="sk-goal"><span>원단화</span><b>${U && U.pieces ? `옷을 눕혀 납작하게 편 판 ${U.pieces.length}장` : '3D 옷을 눕혀 납작하게 펴는 중'}</b><small>${U && U.pieces ? U.pieces.map((q) => `${escapeHTML(q.name)} ${q.W}×${q.H}cm`).join(' · ') : '1초쯤 걸려요. 다 펴지면 그 판으로 원단을 다시 계산해요.'}</small></div>
+      ${U && U.pieces ? `<div class="mk-chips"><button type="button" class="chip ${UNP.sim ? 'on' : ''}" id="unpPlay">${UNP.sim ? '다시 보기' : '▶ 옷 눕혀 펼치기'}</button>${UNP.sim ? '<button type="button" class="chip" id="unpItem">완성 소품 보기</button>' : ''}</div>` : ''}</div>`; })() : ''}
     <div class="sk-card upc-card"><div class="sk-goal"><span>원단</span><b>${ok ? '이 옷 원단으로 만들 수 있어요' : '원단이 모자라요'}</b></div>
     <div class="upc-fit ${ok ? 'ok' : 'bad'}"><b>${ok ? '이 옷 원단으로 만들 수 있어요' : '원단이 모자라요'}</b>
       <span>필요 ${Math.round(pl.need).toLocaleString()}cm² · 옷에서 나오는 판 ${Math.round(pl.have).toLocaleString()}cm² · 원단 사용률 ${Math.round(pl.reuse * 100)}%</span>
