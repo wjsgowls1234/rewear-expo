@@ -27981,8 +27981,6 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
 #arG .ar-src button.on{background:#1f2f52;color:#fff}
 #arG .ar-pri{position:relative;min-height:56px;border:1px solid #1f2f52;border-radius:12px;background:#1f2f52;color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(31,47,82,.25)}
 #arG .ar-pri::after{content:"";position:absolute;inset:4px;border:1px dashed #c4861f;border-radius:8px;pointer-events:none}
-#arG .ar-len{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:#1f2f52;font-weight:600}
-#arG .ar-len input{width:68px;min-height:36px;padding:4px 8px;border:1.5px solid #1f2f52;border-radius:8px;font:inherit;text-align:right;background:#fff}
 #arG .ar-sw{display:flex;align-items:center;gap:10px;min-height:44px;padding:0;border:0;background:none;color:#1f2f52;font-size:15px;font-weight:600;cursor:pointer;text-align:left}
 #arG .ar-sw::before{content:"";flex:none;width:40px;height:24px;border-radius:999px;background:#d9d3c6 radial-gradient(circle at 12px 12px,#fff 0 9px,transparent 9.5px);box-shadow:inset 0 0 0 1px rgba(31,47,82,.18);transition:background .2s}
 #arG .ar-sw.on::before{background:#1f2f52 radial-gradient(circle at 28px 12px,#fff 0 9px,transparent 9.5px)}
@@ -28033,7 +28031,6 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     <div class="ar-src" role="group" aria-label="화면 가져오기"><button type="button" id="arSrcCam" class="on">카메라</button><button type="button" id="arPhoto">사진 올리기</button></div>
     <button type="button" class="ar-pri" id="arFreeze">선 고정</button>
     <button type="button" class="ar-sw" id="arAdj" role="switch" aria-checked="false">직접 맞추기</button>
-    <label class="ar-len">이 옷 총장 (허리 맨 위 ~ 밑단) <span><input id="arLen" type="number" inputmode="decimal" step="0.5" min="10" max="200"> cm</span></label>
     <div class="ar-once"><button type="button" class="ar-b2" id="arRot">화면 돌리기</button><button type="button" class="ar-b2" id="arCam">카메라 바꾸기</button><button type="button" class="ar-b2 wide" id="arSave">지금 화면 저장</button></div>
     <div class="ar-leg"><div><i class="g"></i>그을 선 (완성선 · 여기서 접어요)</div><div><i class="c"></i>자를 선 (시접만큼 아래)</div><div><i class="f"></i>접어 올릴 천</div><div><i class="s"></i>박는 선</div><div><i class="h"></i>잘라낼 곳</div><small>선은 대략 위치예요. 자르기 전에 줄자로 한 번 더 재 주세요</small></div>
     <div class="ar-steps" id="arSteps"></div>
@@ -28218,19 +28215,38 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       if (x > 0) seed(i - 1); if (x < GW - 1) seed(i + 1); if (i >= GW) seed(i - GW); if (i < N - GW) seed(i + GW);
     }
     // 가장 큰 덩어리만 옷으로
-    const lab = new Int32Array(N); let best = 0, bestN = 0, id = 0;
+    const lab = new Int32Array(N), blobs = []; let best = 0, bestN = 0, id = 0;
     for (let s0 = 0; s0 < N; s0++) {
-      if (bg[s0] || lab[s0]) continue; id++; let n = 0; qh = qt = 0; q[qt++] = s0; lab[s0] = id;
+      if (bg[s0] || lab[s0]) continue; id++; let n = 0; qh = qt = 0; q[qt++] = s0; lab[s0] = id; const st = { n: 0, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0, edge: false, r: 0, g: 0, b: 0 };
       while (qh < qt) {
-        const i = q[qh++], x = i % GW; n++;
+        const i = q[qh++], x = i % GW, y = (i / GW) | 0; n++;
+        st.sx += x; st.sy += y; st.sxx += x * x; st.syy += y * y; st.sxy += x * y; st.r += d[i * 4]; st.g += d[i * 4 + 1]; st.b += d[i * 4 + 2]; if (!x || !y || x === GW - 1 || y === GH - 1) st.edge = true;
         const nb = [x > 0 ? i - 1 : -1, x < GW - 1 ? i + 1 : -1, i >= GW ? i - GW : -1, i < N - GW ? i + GW : -1];
         for (const j of nb) if (j >= 0 && !bg[j] && !lab[j]) { lab[j] = id; q[qt++] = j; }
       }
+      st.n = n; st.id = id; if (n > 30) blobs.push(st);
       if (n > bestN) { bestN = n; best = id; }
     }
     const mask = new Uint8Array(N);
     for (let i = 0; i < N; i++) if (lab[i] === best && best) mask[i] = 1;
-    return finish(mask, GW, GH);
+    const r = finish(mask, GW, GH); r.a4 = a4Of(blobs.filter((b) => b.id !== best), mR, mG, mB); return r;
+  }
+  /* 12-16: 옷 옆에 놓은 A4 용지(21 × 29.7cm)로 cm 맞추기 — 줄자로 잴 필요 없이.
+     옷이 아닌 덩어리 중 바닥과 다른 색 · 화면 가장자리에 안 닿음 · 직사각형(넓이가 주성분 길이의 곱과 거의 같음) · 긴 변 : 짧은 변 ≈ 1.41.
+     직사각형은 축 방향 분산 = 길이²/12 이라 기울어져 놓여도 두 변 길이를 그대로 알아요. 화면 세로 방향의 칸/cm를 써요 (카메라가 비스듬하면 가로 · 세로가 달라서) */
+  function a4Of(blobs, mR, mG, mB) {
+    let best = null;
+    for (const b of blobs) {
+      if (b.edge || b.n < GW * 0.6) continue;
+      const mx = b.sx / b.n, my = b.sy / b.n, vxx = b.sxx / b.n - mx * mx, vyy = b.syy / b.n - my * my, vxy = b.sxy / b.n - mx * my;
+      const tr = vxx + vyy, dt = Math.sqrt(Math.max(0, (vxx - vyy) ** 2 / 4 + vxy * vxy)), l1 = tr / 2 + dt, l2 = tr / 2 - dt; if (l2 <= 0) continue;
+      const Ll = Math.sqrt(12 * l1 + 1), Ls = Math.sqrt(12 * l2 + 1), ar = Ll / Ls, fill = b.n / (Ll * Ls);
+      if (ar < 1.25 || ar > 1.6 || fill < 0.85 || fill > 1.12) continue;
+      const a = 0.5 * Math.atan2(2 * vxy, vxx - vyy), e1y = Math.abs(Math.sin(a)), e2y = Math.abs(Math.cos(a));   // e1: 긴 변 방향
+      const ppcY = (e1y * Ll / 29.7 + e2y * Ls / 21) / (e1y + e2y), ppcX = (e2y * Ll / 29.7 + e1y * Ls / 21) / (e1y + e2y);
+      if (!best || b.n > best.n) best = { n: b.n, ppcY, ppcX, cx: mx + 0.5, cy: my + 0.5, Ll, Ls, ang: a };
+    }
+    return best;
   }
   /* 마스크 → 옷 범위. 폭이 가장 넓은 줄의 18%도 안 되는 줄(행거 태그, 끈, 실밥)은 길이 재기에서 빼요 */
   function finish(mask, gw, gh) {
@@ -28259,7 +28275,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
   /* ---------- 선 계산 (격자 좌표) ---------- */
   function geometry(det, P, box) {
     const { GW: gw, GH: gh } = det; const { x0, y0, x1, y1 } = box;
-    const H = y1 - y0 + 1, ppc = H / P.L0;
+    const H = y1 - y0 + 1, ppc = S.a4 ? S.a4.ppcY : H / P.L0;   // A4 용지가 보이면 그걸로, 없으면 스캔한 옷 총장으로
     const M = det.ok ? det.mask : null;
     const on = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && (!M || M[y * gw + x] === 1);
     const rem = new Uint8Array(gw * gh), prims = [], dims = [];
@@ -28526,6 +28542,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     fit(); const v = S.view, now = performance.now();
     if (!S.frozen && now - S.lastDet > DET_MS) {
       S.lastDet = now; const det = detect();
+      if (det) { const a = det.a4; S.a4 = a ? (S.a4 && Math.abs(a.ppcY / S.a4.ppcY - 1) < 0.08 ? { ...a, ppcY: S.a4.ppcY * 0.8 + a.ppcY * 0.2 } : a) : (S.a4 && (S.a4miss = (S.a4miss || 0) + 1) < 15 ? S.a4 : null); if (a) S.a4miss = 0; }
       if (det && !same(S.det, det)) {
         if (det.ok && !(S.det && S.det.ok)) S.scanT = now;
         S.det = det;
@@ -28597,7 +28614,10 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
       if (S.adj) { c.fillStyle = '#e0ad6c'; c.beginPath(); c.arc(px + sx * pad, py + sy * pad, 7, 0, 7); c.fill(); }
     }
     c.font = '500 11.5px "IBM Plex Sans KR", system-ui, sans-serif'; c.fillStyle = 'rgba(251,249,244,.7)'; c.textBaseline = 'bottom';
-    c.fillText(`총장 ${r1(P.L0)}cm 기준`, A[0] - pad, A[1] - pad - 6); c.restore();
+    c.fillText(S.a4 ? 'A4 용지로 cm 맞춤' : `총장 ${r1(P.L0)}cm 기준 · 옆에 A4 용지를 두면 더 정확해요`, A[0] - pad, A[1] - pad - 6); c.restore();
+    if (S.a4) { const q = toScr([S.a4.cx, S.a4.cy]), co = Math.cos(S.a4.ang), si = Math.sin(S.a4.ang), k = v.g * v.k, hl = S.a4.Ll / 2, hs = S.a4.Ls / 2;
+      c.save(); c.strokeStyle = 'rgba(240,184,103,.9)'; c.lineWidth = 1.5; c.beginPath(); [[hl, hs], [-hl, hs], [-hl, -hs], [hl, -hs]].forEach(([u, w], i) => { const x = q[0] + (u * co - w * si) * k, y = q[1] + (u * si + w * co) * k; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke();
+      c.fillStyle = 'rgba(251,249,244,.85)'; c.font = '500 11px "IBM Plex Sans KR", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('A4', q[0], q[1] + 4); c.restore(); }
     // 선들 (차례로 켜지게)
     const taken = [];
     geo.prims.forEach((p, i) => {
@@ -28665,11 +28685,8 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     $('#arPhoto').classList.toggle('on', !!S.img); $('#arSrcCam').classList.toggle('on', !S.img); $('#arCam').disabled = !!S.img || S.devs.length < 2;
   }
 
-  // 12-16: cm는 화면 속 옷 높이를 총장으로 나눠 정해요 — 실제 옷을 줄자로 잰 총장을 넣으면 그 값으로 (스캔 총장과 다를 때)
-  $('#arLen').addEventListener('change', () => { const P = S.plans[S.pi], v = parseFloat($('#arLen').value); if (P && v >= 10 && v <= 200) { P.L0 = v; S.prev = null; S.geo = null; } else if (P) $('#arLen').value = r1(P.L0); });
   function renderPlan() {
     const P = S.plans[S.pi], it = $('#arItems');
-    if (document.activeElement !== $('#arLen')) $('#arLen').value = P ? r1(P.L0) : '';
     it.innerHTML = S.plans.length > 1 ? S.plans.map((p, i) => `<button data-i="${i}" class="${i === S.pi ? 'on' : ''}">${p.title}</button>`).join('') : '';
     it.querySelectorAll('button').forEach((b) => { b.onclick = () => {   // 12-11: 옷을 바꾸면 그 옷 사진으로 (없으면 카메라) · 인식·고정도 새로
       const i = +b.dataset.i; if (i === S.pi) return; S.pi = i; S.prev = null; S.geo = null; S.det = null; S.box = null; S.frozen = false;
