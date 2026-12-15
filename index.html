@@ -20470,6 +20470,10 @@ function setUpcycle(on) {
 const UNP = { by: {}, sim: null, photo: {} };   // photo: AR에서 저장한 바닥에 눕힌 사진 (있으면 그 모양 · cm가 우선)
 function unpickOf(e) { const r = UNP.by[e.id]; if (!r && e.ready) unpickRun(e); return r && r.pieces ? r : null; }
 const hullPerim = (Q) => { if (Q.length < 3) return 0; const H = hull2(Q); let s = 0; for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length]; s += Math.hypot(a[0] - b[0], a[1] - b[1]); } return s; };   // 단면 둘레 (볼록 껍질)
+// 눕힌 사진은 새로고침해도 남게 브라우저에 (옷마다 한 장 · 원단 지도는 0/1 문자열)
+const FLAT_LS = 'rewear.flat.v1.';
+function unpFlatSave(id, r) { try { localStorage.setItem(FLAT_LS + id, JSON.stringify({ W: r.W, H: r.H, g: Array.from(r.grid).join(''), img: r.img })); } catch (err) { console.warn('[원단화] 사진 저장 못 함', err); } }
+function unpFlatLoad(id) { try { const o = JSON.parse(localStorage.getItem(FLAT_LS + id) || 'null'); return o && o.g ? { W: o.W, H: o.H, grid: Uint8Array.from(o.g, (c) => +c), img: o.img } : null; } catch { return null; } }
 function photoPieces(ph, pants) {   // 사진 한 장 = 위 겹(앞판) · 아래 겹(뒤판)은 같은 모양. 바지는 옷 칸 가운데에서 좌우로 나눠요
   const { W, H, grid } = ph, cut = (x0, x1) => { const w = x1 - x0, g = new Uint8Array(w * H); let area = 0; for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) area += g[y * w + x] = grid[y * W + x0 + x]; return { W: w, H, x0, top: 0, grid: g, area, rect: maxRect(g, w, H) }; };
   let sx = 0, n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y * W + x]) { sx += x; n++; } const mid = Math.round(n ? sx / n : W / 2);
@@ -20525,7 +20529,7 @@ async function unpickRun(e) {
     let area = 0; for (const g of grid) area += g;
     out.push({ name, lay, W, H: Hh, x0: x0 - fx0, top: ymax - y1, grid, area, rect: maxRect(grid, W, Hh) });
   }
-  const ph = UNP.photo[e.id];
+  const ph = UNP.photo[e.id] || (UNP.photo[e.id] = unpFlatLoad(e.id));
   Object.assign(rec, { FX, FY, FZ, fx0, ymax, pieces: ph ? photoPieces(ph, kind === 'pants') : out, photo: ph || null, busy: false }); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ }
 }
 // 눕히기 시뮬레이션: 서 있던 옷이 → 납작하게 눌리며 뒤로 눕고 → 작업대 위에 펴지면 → 소품 재단선(빨간 점선, 아래 겹은 옅게)이 그려져요
@@ -23945,7 +23949,7 @@ let lastT = performance.now();
 renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (document.querySelector('.sheet:not([hidden]),#studioTools:not([hidden]),#studioLab:not([hidden])')) return; /* a full-screen sheet (guide, 만들기, workshop…) covers the 3D view: don't draw it */ if (document.body.classList.contains('welcoming') && now - (window.__rwWV || 0) > 400) { window.__rwWV = now; welcomeView(); }   /* 1123: 늦게 끝난 썸네일 촬영이 카메라를 되돌려 옷 고르기로 돌아오면 아바타가 사라지던 것 */ simFrame(dt); controls.update(); const s = 1 + 0.08 * Math.sin(performance.now() / 300); handlesG.children.forEach((h) => { h.userData.ring.lookAt(camera.position); h.userData.ring.scale.setScalar(s); }); renderView(); });
 window.__rewear = { openScan: (m) => openScan(m), bs: { bsFrames, bsSegment, bsMeasure }, matName: (e) => matOf(e, e.kind === 'skirt' ? 'yoke' : 'body').n + ' (' + matGuess(e.it).why + ')', get S() { return S; }, get W() { return W; }, get SIM() { return SIM; }, simStep, setDrape, worn, wdTestSet, openWardrobe: () => openWardrobe(), D, addItem, feasibility, ENG, openGuide, camPreset, rebuildAll, commit, applyFabricsAll, renderSwitch, renderPanel, camPreset, setEdit: (id) => { EDIT = ENG[id]; renderSwitch(); renderPanel(); rebuildAll(); } };
 // 12-16: AR 재단선 보기에서 저장한 '바닥에 눕힌 사진' → 그 옷의 원단화를 사진 모양 · cm로 다시 계산
-window.__rewear.flatPhoto = (id, r) => { UNP.photo[id] = r; delete UNP.by[id]; if (UNP.sim) unpickShow(false); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ } };
+window.__rewear.flatPhoto = (id, r) => { UNP.photo[id] = r; unpFlatSave(id, r); delete UNP.by[id]; if (UNP.sim) unpickShow(false); try { if (UPC_ON) { upcPanel(); buildItem3D(); } else renderPanel(); } catch { /* 패널 밖 */ } };
 
 
 // =====================================================================================================
@@ -28889,7 +28893,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     const pw = Math.round((b.x1 - b.x0 + 1) * g), ph = Math.round((b.y1 - b.y0 + 1) * g), C = document.createElement('canvas'); C.width = pw; C.height = ph; const c2 = C.getContext('2d');
     c2.imageSmoothingEnabled = true; c2.filter = 'blur(1.5px)'; c2.drawImage(HM, b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1, 0, 0, pw, ph); c2.filter = 'none';
     c2.globalCompositeOperation = 'source-in'; c2.drawImage(F, b.x0 * g, b.y0 * g, pw, ph, 0, 0, pw, ph);
-    rw.flatPhoto(P.eid, { W: Wc, H: Hc, grid, img: C.toDataURL('image/png') });
+    rw.flatPhoto(P.eid, { W: Wc, H: Hc, grid, img: C.toDataURL('image/webp', 0.85) });
     return `${Wc}×${Hc}cm`;
   }
   $('#arClose').onclick = () => close();
