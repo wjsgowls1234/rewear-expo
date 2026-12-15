@@ -20479,8 +20479,9 @@ async function unpickRun(e) {
   const BH = 2, NB = Math.ceil((ymax - ymin) / BH) + 1, bin = (y) => Math.min(NB - 1, Math.max(0, Math.floor((y - ymin) / BH)));
   const xs = Array.from(X).sort((a, b) => a - b), gx = xs[n >> 1], L = src.LAB && src.LAB.length === n ? src.LAB : null;
   // 무리: 0·1 = 바지 오른·왼 다리 (가랑이 아래), 2 = 몸통, 3 = 소매(상의)
-  let crotch = -1e9; if (kind === 'pants') { const near = new Float64Array(NB), all = new Float64Array(NB); for (let i = 0; i < n; i++) { const k = bin(Y[i]); all[k]++; if (Math.abs(X[i] - gx) < 1.5) near[k]++; }
-    let k = 0; while (k < NB - 1 && (!all[k] || near[k] / all[k] < 0.03)) k++; crotch = ymin + k * BH; }
+  let crotch = -1e9; if (kind === 'pants' && e.it && e.it.crotchY > ymin + 10 && e.it.crotchY < ymax - 5) crotch = e.it.crotchY;   // 스캔 서버가 잰 가랑이 높이 (cm)
+  else if (kind === 'pants') { const near = new Float64Array(NB), all = new Float64Array(NB); for (let i = 0; i < n; i++) { const k = bin(Y[i]); all[k]++; if (Math.abs(X[i] - gx) < 1.5) near[k]++; }
+    let k = NB - 1; while (k > 0 && (!all[k] || near[k] / all[k] >= 0.03)) k--; crotch = ymin + (k + 1) * BH; }   // 허리에서 내려가며 처음 두 다리로 갈라지는 높이 (와이드 바지는 밑단끼리 닿기도 해요)
   const grp = new Uint8Array(n); for (let i = 0; i < n; i++) grp[i] = L && L[i] ? 3 : Y[i] < crotch ? (X[i] < gx ? 0 : 1) : 2;
   const ring = [0, 1, 2].map(() => Array.from({ length: NB }, () => []));
   for (let i = 0; i < n; i++) if (grp[i] < 3) ring[grp[i]][bin(Y[i])].push([X[i], Z[i]]);
