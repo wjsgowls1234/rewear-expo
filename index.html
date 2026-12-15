@@ -20385,25 +20385,57 @@ function buildItem3D() {
   const e = EDIT, f = e.s.fab[e.kind === 'skirt' ? 'yoke' : 'body'], mat = newMat(); setFab(mat, f); const p = UPC.p[UPC.target], G = new THREE.Group(); G.position.set(0, 95, 0);
   const add = (geo, x = 0, y = 0, z = 0, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); G.add(m); return m; };
   const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 40, r, 10, false);
+  // 12-16: 실제 천처럼 — 납작한 끈(허리밴드 · 웨빙), 청바지 스티치(금색 점선 두 줄), 잔주름, 안쪽은 조금 어둡게
+  const thread = new THREE.LineDashedMaterial({ color: upcPants() ? 0xd9a441 : 0xe9e4d8, dashSize: 0.55, gapSize: 0.35 });
+  const stitch = (pts, two = true, gap = 0.6, sharp = false) => { const C = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), false, 'catmullrom', sharp ? 0 : 0.5), N = Math.max(8, Math.round(C.getLength() * 1.5));
+    for (const k of two ? [0, 1] : [0]) { const P = C.getSpacedPoints(N).map((v, i, a) => { const t = a[Math.min(a.length - 1, i + 1)].clone().sub(a[Math.max(0, i - 1)]).normalize(), n = new THREE.Vector3(-t.y, t.x, 0); return v.clone().addScaledVector(n, k * gap).add(new THREE.Vector3(0, 0, 0.12 * Math.sign(v.z || 1))); });
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), thread); l.computeLineDistances(); G.add(l); } };
+  const ribbon = (pts, w, th = 0.35) => {   // 곡선을 따라가는 폭 w · 두께 th 띠 (앞뒤 z 방향이 폭)
+    const C = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), N = 60, pos = [], uv = [], idx = [], L = C.getLength();
+    for (let i = 0; i <= N; i++) { const v = C.getPointAt(i / N), t = C.getTangentAt(i / N), n = new THREE.Vector3(-t.y, t.x, 0).normalize();
+      for (const [a, b] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { pos.push(v.x + n.x * a * th / 2, v.y + n.y * a * th / 2, b * w / 2); uv.push(((b + 1) / 2) * w / 10, (i / N) * L / 10); } }
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + ((k + 1) % 4), c = a + 4, d = b + 4; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  const pocket = (cx, cy, w, h, zf, rot = 0) => {   // 청바지 뒷주머니: 오각형 덧천 + 가장자리 두 줄 스티치 + 갈매기 장식 스티치
+    const co = Math.cos(rot), si = Math.sin(rot), T = ([x, y]) => [cx + x * co - y * si, cy + x * si + y * co], o = [[-w / 2, h / 2], [w / 2, h / 2], [w / 2, -h / 2 + h * 0.18], [0, -h / 2], [-w / 2, -h / 2 + h * 0.18]];
+    const sh = new THREE.Shape(); o.map(T).forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y))); sh.closePath();
+    const g = new THREE.ShapeGeometry(sh, 8), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, zf(P.getX(i), P.getY(i)) + 0.3); g.computeVertexNormals(); add(uvScale(g, w, h));
+    const ring = (k) => { const q = o.map(([x, y]) => [x * k, y * k + (1 - k) * 0.3]).map(T); return [...q, q[0]].map(([x, y]) => [x, y, zf(x, y) + 0.45]); };
+    stitch(ring(0.9), false, 0, true); stitch(ring(0.82), false, 0, true); stitch([[-w * 0.33, h * 0.12], [0, -h * 0.12], [w * 0.33, h * 0.12]].map(T).map(([x, y]) => [x, y, zf(x, y) + 0.45]));
+    const tp = [T([-w / 2, h / 2]), T([w / 2, h / 2])]; stitch(tp.map(([x, y]) => [x, y - 0.8, zf(x, y - 0.8) + 0.45]), false); };
+  const crease = (g, amp = 0.35) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i); P.setZ(i, P.getZ(i) + amp * (Math.sin(x * 0.55 + y * 0.21) * Math.sin(y * 0.37 - x * 0.12) + 0.5 * Math.sin(x * 1.3 + y * 0.9))); } g.computeVertexNormals(); return g; };
   if (UPC.target === 'tote') { const { W, H, D, S: L } = p, d = Math.max(D, 0.6);
     add(uvScale(new THREE.PlaneGeometry(W, H), W, H), 0, 0, d / 2); add(uvScale(new THREE.PlaneGeometry(W, H), W, H), 0, 0, -d / 2, 0, Math.PI);
     if (D > 0) { add(uvScale(new THREE.PlaneGeometry(D, H), D, H), W / 2, 0, 0, 0, Math.PI / 2); add(uvScale(new THREE.PlaneGeometry(D, H), D, H), -W / 2, 0, 0, 0, -Math.PI / 2); add(uvScale(new THREE.PlaneGeometry(W, D), W, D), 0, -H / 2, 0, Math.PI / 2); }
     const sh = L * 0.3; for (const z of [d / 2 + 0.3, -d / 2 - 0.3]) add(tube([[-W * 0.28, H / 2 - 2, z], [-W * 0.25, H / 2 + sh * 0.8, z], [0, H / 2 + sh, z], [W * 0.25, H / 2 + sh * 0.8, z], [W * 0.28, H / 2 - 2, z]], 1.1));
-  } else if (UPC.target === 'azuma') {   // 아래는 넓고, 위는 V로 파이고 양 모서리가 뾰족 · 앞뒤 두 겹이 가운데로 부풀어요
-    const { W, S: L } = p, H = W * 0.95, sh = new THREE.Shape(); sh.moveTo(-W / 2, -H / 2); sh.lineTo(W / 2, -H / 2); sh.lineTo(W / 2 + 1, H / 2); sh.quadraticCurveTo(W * 0.12, H * 0.02, 0, -H * 0.08); sh.quadraticCurveTo(-W * 0.12, H * 0.02, -W / 2 - 1, H / 2); sh.closePath();
-    for (const sg of [1, -1]) { const g = new THREE.ShapeGeometry(sh, 24), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i) / (W / 2), y = (P.getY(i) + H / 2) / H; P.setZ(i, sg * Math.max(0.3, 6 * (1 - x * x) * Math.sin(Math.PI * Math.min(1, y * 0.85 + 0.1)))); }
-      g.computeVertexNormals(); add(uvScale(g, W, H)); }
-    const sh2 = L * 0.32; add(tube([[-W / 2 - 1, H / 2, 0], [-W * 0.42, H / 2 + sh2 * 0.8, 0], [0, H / 2 + sh2, 0], [W * 0.42, H / 2 + sh2 * 0.8, 0], [W / 2 + 1, H / 2, 0]], 1.6));
-    add(new THREE.CylinderGeometry(0.9, 0.9, 0.4, 16), W / 2 + 1, H / 2 - 1, 1.7, Math.PI / 2).material = new THREE.MeshStandardMaterial({ color: 0xb8a27a, metalness: 0.7, roughness: 0.3 });
+  } else if (UPC.target === 'azuma') {   // 아래는 넓고, 위는 V로 파이고 양 모서리가 뾰족 · 앞뒤 두 겹이 가운데로 부풀어요 · 접은 대각선 솔기가 보여요
+    const { W, S: L } = p, H = W * 0.95, zf = (x, y) => Math.max(0.3, 6 * (1 - (x / (W / 2)) ** 2) * Math.sin(Math.PI * Math.min(1, ((y + H / 2) / H) * 0.85 + 0.1)));
+    const sh = new THREE.Shape(); sh.moveTo(-W / 2, -H / 2); sh.lineTo(W / 2, -H / 2); sh.lineTo(W / 2 + 1, H / 2); sh.quadraticCurveTo(W * 0.12, H * 0.02, 0, -H * 0.08); sh.quadraticCurveTo(-W * 0.12, H * 0.02, -W / 2 - 1, H / 2); sh.closePath();
+    for (const sg of [1, -1]) { const g = new THREE.ShapeGeometry(sh, 40), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, sg * zf(P.getX(i), P.getY(i)));
+      crease(g, 0.25); add(uvScale(g, W, H)); }
+    const fz = (x, y) => zf(x, y) + 0.15;   // 앞판 표면 위 스티치: V 입구 · 양 옆선 · 접힌 대각선
+    const qb = (a, c, b, t) => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
+    for (const sx of [-1, 1]) stitch(Array.from({ length: 12 }, (_, i) => { const [x, y] = qb([sx * (W / 2 + 1), H / 2], [sx * W * 0.12, H * 0.02], [0, -H * 0.08], i / 11), yy = y - 1.3; return [x * 0.96, yy, fz(x * 0.96, yy)]; }));
+    if (upcPants()) pocket(-W * 0.18, -H * 0.18, Math.min(15, W * 0.4), Math.min(16, W * 0.43), fz, -0.12);
+    for (const sx of [-1, 1]) stitch(Array.from({ length: 8 }, (_, i) => { const y = -H / 2 + 1 + i / 7 * (H - 2), x = sx * (W / 2 - 1); return [x, y, fz(x, y)]; }), false);
+    stitch(Array.from({ length: 10 }, (_, i) => { const t = i / 9, x = -W / 2 + 1 + t * (W * 0.75), y = -H / 2 + 1 + t * H * 0.55; return [x, y, fz(x, y)]; }));
+    const sh2 = L * 0.32, sp = [[-W / 2 - 1, H / 2 - 1, 0], [-W * 0.45, H / 2 + sh2 * 0.8, 0], [0, H / 2 + sh2, 0], [W * 0.45, H / 2 + sh2 * 0.8, 0], [W / 2 + 1, H / 2 - 1, 0]];
+    add(uvScale(ribbon(sp, upcPants() ? 4 : 3, 0.5), 1, 1)); stitch(sp.map(([x, y]) => [x, y, upcPants() ? 1.6 : 1.1]), false); stitch(sp.map(([x, y]) => [x, y, upcPants() ? -1.6 : -1.1]), false);
+    const btn = new THREE.MeshStandardMaterial({ color: 0xb8a27a, metalness: 0.8, roughness: 0.3 }); add(new THREE.CylinderGeometry(1, 1, 0.5, 20), W / 2 + 1, H / 2 - 1, 0.5, Math.PI / 2).material = btn;
   } else if (UPC.target === 'bucket') { const { W, H, S: L } = p, r = W / Math.PI, g = new THREE.CylinderGeometry(r, r * 0.92, H, 40, 12, true), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) { const y = P.getY(i) / H + 0.5, k = y > 0.82 ? 1 - (y - 0.82) * 1.1 : 1; P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); }
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i), a = Math.atan2(z, x), top = Math.max(0, (y / H + 0.5 - 0.75) / 0.25), f = 1 + 0.06 * top * Math.sin(a * 14) + 0.015 * Math.sin(a * 5 + y * 0.4); P.setX(i, x * f); P.setZ(i, z * f); }
     g.computeVertexNormals(); add(uvScale(g, W * 2, H)); add(uvScale(new THREE.CircleGeometry(r * 0.92, 40), W, W), 0, -H / 2, 0, Math.PI / 2);
-    add(new THREE.TorusGeometry(r * 0.83, 0.45, 8, 48), 0, H / 2 - 2.5, 0, Math.PI / 2); add(tube([[r * 0.8, H / 2 - 2.5, 0], [r * 0.95, H / 2 + 6, 1], [r * 0.7, H / 2 + Math.min(L * 0.12, 14), 2]], 0.45));
+    const rc = r * 0.83 + 0.15; for (const yy of [H / 2 - 1, H / 2 - 4]) stitch(Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [Math.cos(a) * rc, yy, Math.sin(a) * rc]; }), false);
+    for (const sx of [-1, 1]) add(ribbon([[sx * r * 0.85, H / 2 - 2.5, 0.5], [sx * (r * 0.95 + 1), H / 2 + 2, 1.5], [sx * (r * 0.8), H / 2 + Math.min(L * 0.1, 12), 2.5]], 1.2, 0.3));
   } else if (UPC.target === 'cross') { const { W, H, D, S: L } = p, g = new THREE.BoxGeometry(W, H, D, 20, 16, 4), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i) / (W / 2), y = P.getY(i) / (H / 2); P.setZ(i, P.getZ(i) * (0.75 + 0.25 * (1 - x * x * x * x) * (1 - y * y * y * y))); }
     g.computeVertexNormals(); add(uvScale(g, W, H)); const fh = H * 0.6, fg = new THREE.PlaneGeometry(W + 0.6, fh, 12, 8), FP = fg.attributes.position;
     for (let i = 0; i < FP.count; i++) { const y = FP.getY(i) / fh + 0.5; FP.setZ(i, 0.6 + 1.2 * Math.sin(Math.PI * y) * 0.4); } fg.computeVertexNormals(); add(uvScale(fg, W, fh), 0, H / 2 - fh / 2, D / 2 + 0.1);
-    add(tube([[-W / 2 - 0.5, H / 2 - 2, 0], [-W * 0.6, H / 2 + L * 0.18, 0], [0, H / 2 + L * 0.3, 0], [W * 0.6, H / 2 + L * 0.18, 0], [W / 2 + 0.5, H / 2 - 2, 0]], 0.9));
+    add(ribbon([[-W / 2 - 0.3, H / 2 - 2, 0], [-W * 0.6, H / 2 + L * 0.18, 0], [0, H / 2 + L * 0.3, 0], [W * 0.6, H / 2 + L * 0.18, 0], [W / 2 + 0.3, H / 2 - 2, 0]], 3, 0.4));
+    const fz = D / 2 + 0.75, fl = H / 2 - fh + 0.8; stitch([[-W / 2 + 0.8, H / 2 - 0.5, fz], [-W / 2 + 0.8, fl, fz], [W / 2 - 0.8, fl, fz], [W / 2 - 0.8, H / 2 - 0.5, fz]].flatMap((q, i, a) => i ? [[(a[i - 1][0] + q[0]) / 2, (a[i - 1][1] + q[1]) / 2, fz], q] : [q]), false, 0, true);
+    if (upcPants()) { const ph = Math.min(8, H * 0.4); pocket(W * 0.2, -H / 2 + ph / 2 + 1, Math.min(10, W * 0.4), ph, () => D / 2 + 0.05); }
+    add(new THREE.CylinderGeometry(0.9, 0.9, 0.3, 20), 0, fl + 1.6, fz + 0.1, Math.PI / 2).material = new THREE.MeshStandardMaterial({ color: 0xb8a27a, metalness: 0.8, roughness: 0.3 });
   } else if (UPC.target === 'pouch') { const { W, H } = p, g = new THREE.BoxGeometry(W, H, 5, 24, 16, 6), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i) / (W / 2), y = P.getY(i) / (H / 2); P.setZ(i, P.getZ(i) * Math.max(0.15, (1 - x * x * x * x) * (1 - y * y * y * y))); }
     g.computeVertexNormals(); add(uvScale(g, W, H)); add(new THREE.BoxGeometry(W - 2, 0.8, 0.8), 0, H / 2 - 0.2, 0).material = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.4 });
