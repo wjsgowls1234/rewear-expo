@@ -17,7 +17,7 @@
 .pp-facts dd{margin:0;font-size:15px;font-weight:600;color:#fff;overflow-wrap:anywhere;line-height:1.4}
 .pp-facts dd.mono{font-family:var(--mono);font-weight:500;letter-spacing:.02em}
 .pp-qr{display:flex;flex-direction:column;align-items:center;gap:10px;background:#fbf9f4;color:#1f2f52;border-radius:12px;padding:16px 14px 14px;width:200px;box-sizing:border-box}
-.pp-qr canvas{width:156px;height:156px;image-rendering:pixelated;display:block}
+.pp-qr canvas{width:156px;height:156px;image-rendering:pixelated;display:block}.pp-qr canvas[hidden],.pp-qr .chip[hidden]{display:none!important}
 .pp-qr small{font-size:12.5px;text-align:center;line-height:1.4;font-weight:600}
 .pp-qr .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .pp-qr .chip{min-height:34px}
@@ -2769,6 +2769,21 @@ body.welcoming .wl-ward .wl-wh{padding-top:30px}
 #shareSheet .si{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}   /* 1116: 항목 이름 · 버튼 / 설명 한 줄 */
 #shareSheet .si span{grid-column:1/-1;font-size:13px;color:var(--muted);line-height:1.5}
 #shareSheet .si .chip{min-height:36px;padding:6px 12px;font-size:13px}
+/* 12-17: 컬렉션 카드 누르기 — 누르는 느낌 + 설계서·QR 창 */
+.col-card.cv-on{cursor:pointer;transition:transform .16s ease,box-shadow .16s ease;-webkit-tap-highlight-color:transparent}
+.col-card.cv-on:hover{transform:translateY(-3px);box-shadow:0 12px 26px rgba(31,47,82,.16)}
+.col-card.cv-on.tap{transform:scale(.97);box-shadow:0 2px 8px rgba(31,47,82,.18);transition-duration:.07s}
+.col-card.cv-on.pop{animation:cvPop .17s ease-out;outline:2px dashed #c4861f;outline-offset:3px}
+.col-card .col-img[role=button]:focus-visible{outline:3px solid #c4861f;outline-offset:2px}
+.cv-hint{position:absolute;left:50%;bottom:12px;transform:translate(-50%,6px);padding:7px 14px;border-radius:999px;background:rgba(31,47,82,.92);color:#fbf9f4;font-size:13px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .16s,transform .16s;pointer-events:none}
+.col-card.cv-on:hover .cv-hint,.col-img:focus-visible .cv-hint{opacity:1;transform:translate(-50%,0)}
+@media (hover:none){.cv-hint{opacity:1;transform:translate(-50%,0)}}
+#shareSheet:not([hidden]) .ss.cv{animation:cvIn .22s cubic-bezier(.2,.9,.3,1.15)}
+.cv-qr{display:flex;gap:16px;align-items:center;padding:14px;border-radius:14px;background:#1f2f52;color:#fbf9f4}.cv-qr canvas{width:168px;height:168px;flex:none;border-radius:8px;background:#fff;image-rendering:pixelated}.cv-qr canvas[hidden]{display:none}.cv-qr>div{display:grid;gap:8px;min-width:0}.cv-qr b{font-size:17px}.cv-cap{font-size:13.5px;line-height:1.5}.cv-qr .row{display:flex;flex-wrap:wrap;gap:6px}
+.cv-mine{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.cv-mine summary{cursor:pointer;font-weight:700;font-size:14px}.cv-mine[open]>.own-sec{margin-top:10px}
+@media (max-width:480px){.cv-qr{flex-direction:column;text-align:center}.cv-qr canvas{width:210px;height:210px}.cv-qr .row{justify-content:center}}
+@keyframes cvPop{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:scale(1)}}@keyframes cvIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.col-card.cv-on,.col-card.cv-on:hover,.col-card.cv-on.tap{transform:none;transition:none}.col-card.cv-on.pop,#shareSheet:not([hidden]) .ss.cv{animation:none}}
 #shareSheet .si.warn{border-color:var(--warn)}#shareSheet .si.warn b{color:var(--bad)}   /* 1116: 몸 치수가 든 '전체 기록 (나만)' */
 #shareSheet .sh-send{display:grid;gap:6px;padding:12px;border:1px dashed var(--line);border-radius:12px}   /* 1116: REWEAR 안에서 보내기 (claude.ai 로그인 때만) */
 #shareSheet .sh-send .note{margin:0}
@@ -23544,6 +23559,31 @@ function dppOwnView(x) {   // 1119: 소유자용 여권 = 공개 여권(사진 �
   ov.querySelector('.ss').scrollTop = 0;
   ov.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => { const k = b.dataset.o; if (k === 'file') { dppSave(d, 'owner'); return; } ov.hidden = true; if (k === 'card') dppCard(x); }));
 }
+function colView(x) {   // 12-17: 컬렉션 카드를 누르면 설계서 내용과 QR을 바로 보여 줘요 (편집 중인 작업은 그대로) · 몸 치수·패턴은 접어 둬요
+  if (!x || !x.dpp) { toast('이 리폼에는 설계서 기록이 없어요'); return; }
+  dppOwnView(x); const ov = $('#shareSheet'), ss = ov && ov.querySelector('.ss.own'); if (!ss) return;
+  ss.classList.add('cv'); ss.setAttribute('aria-label', '설계서'); ss.querySelector('h3').textContent = '설계서'; const nt = ss.querySelector('h3 + p.note'); if (nt) nt.remove();
+  const qr = document.createElement('div'); qr.className = 'cv-qr'; qr.innerHTML = '<canvas role="img" aria-label="이 리폼의 여권 QR 코드"></canvas><div><b>여권 QR</b><span class="cv-cap">QR을 만드는 중…</span><div class="row"><button class="chip" type="button" data-cv="save">QR 이미지 저장</button><button class="chip" type="button" data-cv="open">여권 페이지 열기</button></div></div>';
+  ss.querySelector('.own-hero').insertAdjacentElement('afterend', qr);
+  const D = { ...x.dpp, id: x.id }; let link = '';
+  dppLabelText(D).then((L) => { const cap = qr.querySelector('.cv-cap'); if (!L) { qr.querySelector('canvas').hidden = true; cap.textContent = 'QR을 만들지 못했어요'; return; } link = L.t; dppQRDraw(qr.querySelector('canvas'), L, 600, '#1f2f52');
+    cap.textContent = L.short ? '찍으면 사진이 있는 공개용 여권이 열려요' : '찍으면 여권 요약이 열려요 · 사진은 구글 로그인하고 다시 저장하면 나와요'; });
+  // '만드는 순서'와 '재료'는 위로, 몸 치수와 패턴은 접기
+  const dv = ss.querySelector('.own-div'), row = [...ss.children].find((k) => k.classList.contains('row'));
+  if (dv) { const mine = [...ss.querySelectorAll(':scope > .own-sec.mine')], up = mine.filter((m) => /만드는 순서|재료/.test(m.querySelector('b').textContent)).reverse(), rest = mine.filter((m) => !up.includes(m)), at = ss.querySelector(':scope > .own-sec');
+    for (const m of up) { m.classList.remove('mine'); const k = m.querySelector('.own-lock'); if (k) k.remove(); (at ? at : dv).insertAdjacentElement(at ? 'afterend' : 'beforebegin', m); }
+    if (rest.length) { const det = document.createElement('details'); det.className = 'cv-mine'; det.innerHTML = '<summary>나만 보는 정보 (몸 치수 · 패턴)</summary>'; rest.forEach((m) => det.appendChild(m)); dv.replaceWith(det); } else dv.remove(); }
+  if (row) { row.innerHTML = '<button class="chip" type="button" data-cv="load">편집기로 불러오기</button><button class="chip" type="button" data-cv="share">공유</button>'; }
+  ss.querySelectorAll('[data-cv]').forEach((b) => (b.onclick = () => { const k = b.dataset.cv; if (k === 'save') dppLabelQR(D); else if (k === 'open') { if (link) window.open(link, '_blank', 'noopener'); } else { ov.hidden = true; if (k === 'load') colApply(x); else colShare(x); } }));
+}
+function colTap(list, c) {   // 카드 어디를 눌러도 열려요 (안의 버튼·입력 칸은 원래 일만) · 누르는 느낌은 .tap (CSS)
+  list.querySelectorAll('.col-card').forEach((a, i) => { const x = c[i]; if (!x || !x.dpp || x.candidate) return; a.classList.add('cv-on');
+    const im = a.querySelector('.col-img'); if (im) { im.tabIndex = 0; im.setAttribute('role', 'button'); im.setAttribute('aria-label', `${x.title || '리폼'} 설계서와 QR 보기`); im.insertAdjacentHTML('beforeend', '<span class="cv-hint">설계서 · QR 보기</span>'); }
+    const skip = (ev) => ev.target.closest('button,a,input,label,select,textarea,summary'), off = () => a.classList.remove('tap');
+    a.addEventListener('pointerdown', (ev) => { if (!skip(ev)) a.classList.add('tap'); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => a.addEventListener(n, () => setTimeout(off, 110)));
+    const go = () => { a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop'); setTimeout(() => { a.classList.remove('pop'); colView(x); }, 170); };
+    a.addEventListener('click', (ev) => { if (!skip(ev)) go(); }); if (im) im.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }); });
+}
 async function dppMakerCanvas(x) {   // 1119: 제작자용 작업지시서 그림 — 여권 카드와 같은 톤 · 몸 치수 없음 · 내용 길이에 맞춰 세로로 늘어남
   const v = dppView(x.dpp || {}, 'maker'), rf = v.reform || {}, W = 1080, MAXH = 6000;
   const INK = '#1f2f52', MUTED = '#5b6782', CREAM = '#fbf9f4', GOLD = '#c4861f', LINE = '#d3d9e4', CHIP = '#eef0f4';
@@ -23643,6 +23683,7 @@ openCollection = async function () {
   list.querySelectorAll('[data-own]').forEach((b) => (b.onclick = () => dppOwnView(c[+b.dataset.own])));   // 1119
   list.querySelectorAll('[data-share]').forEach((b) => (b.onclick = () => colShare(c[+b.dataset.share])));
   list.querySelectorAll('[data-fork]').forEach((b) => (b.onclick = () => { const x = c[+b.dataset.fork]; if (colApply(x)) { CUR_COL = null; FORK_FROM = { id: x.id, title: x.title }; toast(`‘${x.title}’을 바탕으로 고쳐요. 저장하면 새 리폼으로 기록되고 ‘파생’이 남아요`); } }));
+  colTap(list, c);
   list.querySelectorAll('.ba-r').forEach((r) => (r.oninput = () => r.closest('.ba').style.setProperty('--p', r.value + '%')));
 };
 function colCard(x, i) {
@@ -25334,14 +25375,21 @@ async function dppExport(d, scope) {          // 내보낼 때의 스냅샷에 �
   const v = dppView(d, scope); v.integrity = { hash: await dppHash(dppCanon(v)), alg: 'SHA-256', over: 'integrity 항목을 뺀 JSON을 키 이름순으로 정렬한 문자열', at: new Date().toISOString() }; return v;
 }
 // 12-17 옷 라벨용 QR: 흰 여백 4칸 · 검정 · 큰 PNG. 여권이 인터넷(Firebase)에 있으면 주소만 담은 짧은 QR, 없으면 요약까지 담은 QR (촘촘해서 크게 뽑아야 해요)
-async function dppLabelQR(d) {
+async function dppLabelText(d) {   // → { t: QR에 넣을 주소, short: 여권이 인터넷에 있어 주소만 담음 }
   let t = null, short = false; const base = dppBase();
   if (base === DPP_PASS) { try { const c = new AbortController(), tm = setTimeout(() => c.abort(), 5000), r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB_CFG.projectId}/databases/(default)/documents/passports/${encodeURIComponent(d.id)}`, { cache: 'no-store', signal: c.signal }); clearTimeout(tm); short = r.ok; } catch { /* 못 물어봤으면 요약까지 담은 QR */ } }
   try { t = short ? base + encodeURIComponent(d.id) : await dppQRText(d); } catch { t = null; }
-  if (!t || !/^https?:/.test(t) || !window.rwQRcode) { toast('라벨 QR을 만들지 못했어요'); return false; }
-  const q = window.rwQRcode(0, short ? 'M' : 'L'); q.addData(t); q.make(); const n = q.getModuleCount(), w = n + 8, s = Math.ceil(1600 / w), c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = c.height = w * s; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  return t && /^https?:/.test(t) && window.rwQRcode ? { t, short } : null;
+}
+function dppQRDraw(c, L, px, color = '#000') {   // 흰 여백 4칸을 둔 QR을 canvas에 · 돌려주는 값 = 여백까지 칸 수
+  const q = window.rwQRcode(0, L.short ? 'M' : 'L'); q.addData(L.t); q.make(); const n = q.getModuleCount(), w = n + 8, s = Math.ceil(px / w), g = c.getContext('2d');
+  c.width = c.height = w * s; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = color;
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + 4) * s, (r + 4) * s, s, s);
+  return w;
+}
+async function dppLabelQR(d) {
+  const L = await dppLabelText(d); if (!L) { toast('라벨 QR을 만들지 못했어요'); return false; }
+  const c = document.createElement('canvas'), w = dppQRDraw(c, L, 1600);
   const cm = Math.ceil(w * 0.045 * 2) / 2, blob = await new Promise((r) => c.toBlob(r, 'image/png'));   // 한 칸 0.45mm 이상
   return saveFiles([{ name: `${d.id}_라벨QR_${cm}cm이상.png`, data: blob, type: 'image/png' }], `${d.id}_라벨QR.zip`, `라벨 QR을 저장했어요 · ${cm}cm 이상으로 인쇄하고 휴대폰으로 먼저 찍어 보세요`);
 }
@@ -25459,13 +25507,14 @@ function colShare(x) {
   ov.hidden = false; ov.innerHTML = `<div class="ss" role="dialog" aria-label="공유"><h3>‘${escapeHTML(x.title)}’ 공유</h3><p class="note" style="margin:0">받는 사람에 따라 내용이 달라져요.</p>${items.map(([k, t, dsc, b, cls]) => `<div class="si ${cls}"><b>${t}</b><button class="chip" data-sh="${k}"${cls === 'off' ? ' disabled' : ''}>${b}</button><span>${dsc}</span></div>`).join('')}<button class="big ghost" data-sh="close">닫기</button></div>`;
   ov.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = async () => {
     const k = b.dataset.sh; if (k === 'close') { ov.hidden = true; return; }
-    if (k === 'link') { const u = await dppQRText(x.dpp); if (!u) { toast('공개 주소가 없어요. 주소를 먼저 넣어 주세요'); return; } copyText(u, '공개 링크를 복사했어요'); }
+    if (k === 'link') { const L = await dppLabelText({ ...x.dpp, id: x.id }), u = L && L.t;   /* QR과 같은 주소 */ if (!u) { toast('공개 주소가 없어요. 주소를 먼저 넣어 주세요'); return; } copyText(u, '공개 링크를 복사했어요'); }
     else if (k === 'card') { ov.hidden = true; dppCard(x); }
     else if (k === 'label') dppLabelQR({ ...x.dpp, id: x.id });
     else if (k === 'pub') dppSave(x.dpp, 'public'); else if (k === 'maker') { if (!mk) return; ov.hidden = true; dppMakerCard(x); } else if (k === 'own') dppSave(x.dpp, 'owner');
     else if (k === 'post') { b.disabled = true; await galPost(x); b.disabled = false; }
   }));
 }
+{ const _saveColQR = saveCollection; saveCollection = async function (opts) { const ok = await _saveColQR(opts); if (ok && window.__ppQR) { await window.__ppQR().catch(() => {}); setTimeout(() => window.__ppQR().catch(() => {}), 3500); } return ok; }; }   // 12-17: 저장하면 설계서의 번호 · QR도 바로 (3.5초 뒤 한 번 더: 인터넷에 올라간 뒤의 짧은 QR)
 { const _saveCol06 = saveCollection; saveCollection = async function (opts) {
     if (FORK_FROM) { opts = { ...(opts || {}), asNew: true }; if (LAST_DPP) LAST_DPP.dpp.derived_from = { id: FORK_FROM.id, title: FORK_FROM.title, date: new Date().toISOString().slice(0, 10) }; }
     const ok = await _saveCol06(opts); if (ok && FORK_FROM) FORK_FROM = null; return ok; }; }
@@ -26100,18 +26149,17 @@ function ppBuild() {
   body.classList.add('pp-on'); show('pp');
   // 여권 카드의 저장·복사는 '공개용' 버튼과 같은 일을 해요
   const fire = (act) => { const b = body.querySelector(`[data-dscope="public"][data-act="${act}"]`); if (b) b.click(); };
-  hero.querySelector('#ppLabel').onclick = () => { const c = curColFor(); dppLabelQR(c && c.id ? { ...D, id: c.id } : D); };   // 컬렉션에 저장한 리폼이면 그 번호로 (설계서를 열 때마다 새 번호가 생겨서)
+  hero.querySelector('#ppLabel').onclick = () => { const c = curColFor(); if (c && c.id) dppLabelQR({ ...((LAST_DPP && LAST_DPP.dpp) || D), id: c.id }); else toast('먼저 컬렉션에 저장해 주세요'); };   // 컬렉션에 저장한 리폼이면 그 번호로 (설계서를 열 때마다 새 번호가 생겨서)
   hero.querySelector('#ppSave').onclick = () => fire('save'); hero.querySelector('#ppCopy').onclick = () => fire('copy');
   // 흐름 안에서는 아래 바에 '이전'이 있고 위에 '컬렉션'이 있어, 같은 일을 하는 머리줄을 숨겨요
   const g = $('#guide'), prev = $('#fPrev'); if (g) g.classList.toggle('pp-nobar', !!(prev && prev.offsetParent));
   // QR: 공개 주소가 있으면 그 주소, 없으면 요약 글자
-  (async () => { let t = null; try { t = await dppQRText(D); } catch { /* 주소 없음 */ }
-    const link = !!t && /^https?:/.test(t); if (!t) t = `RW1|${D.id}|R${keptPct}|${String(D.created).slice(0, 10)}`;
-    const cv = hero.querySelector('canvas'), cap = hero.querySelector('.pp-qrcap'); if (!cv || !window.rwQRcode) return;
-    const q = window.rwQRcode(0, link ? 'L' : 'M'); q.addData(t); q.make(); const n = q.getModuleCount(), s = Math.max(2, Math.ceil(312 / n)), c = cv.getContext('2d');
-    cv.width = cv.height = n * s; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#1f2f52';
-    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(k * s, r * s, s, s);
-    cap.textContent = link ? '찍으면 공개용 여권이 열려요' : '여권 요약이 담긴 QR이에요';
+  // 12-17: 설계서를 열 때마다 생기는 임시 번호 대신, 컬렉션에 저장한 번호와 그 QR만 보여 줘요 (저장 전이면 '저장하면 나와요')
+  (window.__ppQR = async () => { const cv = hero.querySelector('canvas'), cap = hero.querySelector('.pp-qrcap'), no = hero.querySelector('.pp-id .no'), lb = hero.querySelector('#ppLabel'); if (!cv || !hero.isConnected) return;
+    const c = curColFor(), id = c && c.id; cv.hidden = !id; if (lb) lb.hidden = !id; if (no) no.textContent = id || '저장하면 생겨요'; if (window.__ppPub && id) window.__ppPub.id = id;
+    if (!id) { cap.textContent = '컬렉션에 저장하면 QR이 나와요'; return; }
+    const L = await dppLabelText({ ...((LAST_DPP && LAST_DPP.dpp) || D), id }); if (!L) { cap.textContent = 'QR을 만들지 못했어요'; return; }
+    dppQRDraw(cv, L, 312, '#1f2f52'); cap.textContent = '찍으면 저장한 여권이 열려요';
   })();
 }
 { const _openGuide_PP = openGuide; openGuide = function () {
