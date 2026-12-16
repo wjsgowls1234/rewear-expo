@@ -13566,7 +13566,7 @@ function dyeSetup(m) {
   mat.customProgramCacheKey = () => key0 + '_dye'; mat.needsUpdate = true; m.userData.dye = u;
 }
 const MX_TOP = { d: 0, s: 0, sless: false, nw: 2, rs: 1.5, sc: 1.5, nf: 0, nb: 0, nx: 0, ns: 0, wc: 0, wh: 0, ws: 0, tel: false, hb: 0, hr: 0, hf: 1.8, sr: 0 };   // hb 밑단 덧단 · hr 밑단 프릴 높이 · hf 프릴 풍성함 · sr 소매 프릴 (cm, 0 = 없음)
-const MX_PANTS = { pd: 0, pt: 0, ph: 0, pel: false, wu: 0, wb: 0, bk: false, bc: 65, bg: 3, bh: 12, bs: 2, bb: 4, pb: 0, pr: 0, pf: 1.8 };   // pb 밑단 덧단 · pr 밑단 프릴 · pf 풍성함
+const MX_PANTS = { sk: 0, pd: 0, pt: 0, ph: 0, pel: false, wu: 0, wb: 0, bk: false, bc: 65, bg: 3, bh: 12, bs: 2, bb: 4, pb: 0, pr: 0, pf: 1.8 };   // pb 밑단 덧단 · pr 밑단 프릴 · pf 풍성함
 const MX_NECK = [['0', '라운드'], ['1', '브이'], ['2', '유'], ['3', '스퀘어']];
 const num = (t) => { const a = String(t || '').match(/-?\d+(\.\d+)?/g); return a ? a.map(Number) : []; };
 class MeshEngine {
@@ -13601,6 +13601,7 @@ class MeshEngine {
     if (this.kind === 'top') { const sg = (() => { const r = /소매 끝 ([\d.]+)/.exec(this.core.EL.girth ? this.core.EL.girth.textContent : ''); return r ? +r[1] : 30; })();
       cut += m.d * (me.hemG || 0); cut += m.sless ? 2 * this.it.sleeve * sg * 0.9 : 2 * m.s * sg; }
     else cut += m.bk ? 2 * Math.max(0, 68.6 - this.it.hemY - 5) * (me.hemG || 40) : 2 * m.pd * (me.hemG || 0);
+    if (this.kind !== 'top' && m.sk && !m.bk) { const h = Math.max(10, (this.crotchY - this.it.hemY) - m.pd); cut = Math.max(0, cut - 2 * 0.5 * h * h * 0.5); }   // 1216 치마로: 잘라 낸 다리 천 일부를 삼각 덧천으로 다시 써요
     return { orig: this.A0, kept: Math.max(0, this.A0 - cut) };
   }
   afterLoad() { if (this.kind === 'top' && this.core.top) { const t = this.core.top; this.it.sleeve = round((t.SL.reduce((a, q) => a + (q.tmax - q.t0), 0) / 2) * 100 + 1, 1); } }
@@ -13626,9 +13627,35 @@ class MeshEngine {
       for (const k of ['pd', 'pt', 'ph', 'pel', 'mode']) CS[k] = m[k];
       for (const k of ['wu', 'wb', 'bc', 'bg', 'bh', 'bs', 'bb']) C.$m('#' + k).value = m[k];
       C.$m('#bk').checked = !!m.bk; C.pantsApply();
+      if (m.sk && !m.bk) { try { this.skirtify(); } catch (er) { console.warn('치마로', er); } }   // 1216: 바지 → 치마
     }
     this.ev = { bottom: this.kind === 'top' ? this.s.hem : this.it.hemY + this.s.cut };
     try { this.buildAdds(); } catch (er) { console.warn('더하기', er); }
+  }
+  // 1216 치마로 (혜진): 바지 안솔기를 뜯어 두 다리를 펼치고, 앞뒤 가운데에 다리 천으로 삼각 덧천을 대 A라인 치마로.
+  //   3D: 가랑이 아래 정점을 다리마다 '다리 축 둘레 각도'로 읽어 치마 둘레 위 각도로 옮겨요 (오른 다리 → 오른쪽 반, 왼 다리 → 왼쪽 반, 안쪽 솔기 → 앞·뒤 가운데).
+  //   천의 주름(다리 축에서의 들쭉날쭉)은 살리고, 가랑이 아래 16cm 동안 원래 모양에서 부드럽게 넘어가요. 길이는 바지 기장 줄이기(pd)로 잘라요.
+  skirtify() {
+    const g = this.core.PANTS.geometry, P = g.attributes.position, A = P.array, n = A.length / 3, yc = (this.crotchY || 68.6) / 100, used = new Uint8Array(n);
+    { const I = g.index ? g.index.array : null; if (I) for (let t = 0; t < I.length; t++) used[I[t]] = 1; else used.fill(1); }
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let v = 0; v < n; v++) { if (!used[v]) continue; const y = A[3 * v + 1]; if (y > yc && y < yc + 0.07) { const x = A[3 * v], z = A[3 * v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
+    if (!(x1 > x0 && z1 > z0)) return;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, Rx0 = (x1 - x0) / 2, Rz0 = (z1 - z0) / 2, K = 0.2, B = 0.04, nb = Math.ceil(yc / B) + 2;
+    const acc = [new Float64Array(nb * 4), new Float64Array(nb * 4)], bi = (y) => Math.max(0, Math.min(nb - 1, Math.floor(y / B)));
+    for (let v = 0; v < n; v++) { if (!used[v]) continue; const y = A[3 * v + 1]; if (y >= yc) continue; const a = acc[A[3 * v] < cx ? 0 : 1], b = bi(y) * 4; a[b] += A[3 * v]; a[b + 1] += A[3 * v + 2]; a[b + 3]++; }
+    for (const a of acc) for (let b = 0; b < nb; b++) if (a[b * 4 + 3]) { a[b * 4] /= a[b * 4 + 3]; a[b * 4 + 1] /= a[b * 4 + 3]; }
+    const ctr = (a, y) => { const f = y / B - 0.5, b0 = Math.max(0, Math.min(nb - 1, Math.floor(f))), b1 = Math.min(nb - 1, b0 + 1), w = Math.max(0, Math.min(1, f - b0)), c0 = a[b0 * 4 + 3] ? b0 : b1, c1 = a[b1 * 4 + 3] ? b1 : c0; return [a[c0 * 4] + (a[c1 * 4] - a[c0 * 4]) * w, a[c0 * 4 + 1] + (a[c1 * 4 + 1] - a[c0 * 4 + 1]) * w]; };
+    for (let v = 0; v < n; v++) { if (!used[v]) continue; const y = A[3 * v + 1]; if (y >= yc) continue; const a = acc[A[3 * v] < cx ? 0 : 1], b = bi(y) * 4, [lx, lz] = ctr(a, y); a[b + 2] += Math.hypot(A[3 * v] - lx, A[3 * v + 2] - lz); }
+    for (let v = 0; v < n; v++) {
+      if (!used[v]) continue; const i = 3 * v, x = A[i], y = A[i + 1], z = A[i + 2]; if (y >= yc) continue;
+      const R = x >= cx, a = acc[R ? 1 : 0], b = bi(y) * 4; if (!a[b + 3]) continue;
+      const [lx, lz] = ctr(a, y), dx = x - lx, dz = z - lz, r = Math.hypot(dx, dz), mr = a[b + 2] / a[b + 3], off = Math.max(-0.02, Math.min(0.02, (r - mr) * 0.6));
+      const phi = Math.atan2(dz, R ? dx : -dx), th = R ? phi * 0.5 : Math.PI - phi * 0.5, d = yc - y, rx = Rx0 + K * d + off, rz = Rz0 + K * 0.75 * d + off;
+      const tt = Math.min(1, d / 0.16), w = tt * tt * (3 - 2 * tt);
+      A[i] = x + (cx + rx * Math.cos(th) - x) * w; A[i + 2] = z + (cz + rz * Math.sin(th) - z) * w;
+    }
+    P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
   }
   // 12-16 더하기 (혜진: 프릴·덧댈 원단): 스캔 옷의 지금 밑단(소매 끝·바지 다리 끝) 단면을 따라 덧단 띠와 프릴을 이어 붙여요.
   //   단면 = 그 끝에서 1.2cm 안쪽 천 정점들의 위치를 끝 방향(a)에 수직인 면에 놓고, 중심에서 각도마다 가장 바깥 반지름 (96칸)
@@ -13839,7 +13866,16 @@ class MeshEngine {
       if (m.wc > 0.4 || m.wh > 0.4 || (m.ws > 0.4 && !m.sless)) { st.push({ ph: '봉제', t: '옆선 더 박아 통 줄이기', d: `고친 패턴의 파란 점선을 따라 옆선${m.ws > 0.4 && !m.sless ? '·소매 밑선' : ''}을 안쪽으로 더 박고 남는 시접을 정리합니다. (가슴 ${round(m.wc)}cm · 밑단 ${round(m.wh)}cm${m.ws > 0.4 && !m.sless ? ` · 소매통 ${round(m.ws)}cm` : ''})`, tools: '재봉틀, 오버록', min: 45, lv: 2 }); pat.push('옆선 박음선'); }
       if (m.tel) st.push({ ph: '봉제', t: '밑단 고무줄 넣기', d: '밑단을 접어 고무줄 통로를 박고 고무줄을 통과시켜 이어 줍니다.', tools: '옷핀, 고무줄', min: 30, lv: 1 });
     } else {
-      if (m.bk) { st.push({ ph: '재단', t: '숏팬츠 밑단으로 자르기', d: '고친 패턴의 빨간 다리 라인을 따라 자르고, 다리 둘레는 접어 박거나 고무 바인딩으로 마감합니다.', tools: '재단가위', min: 45, lv: 2 }); pat.push('다리 라인'); }
+      if (m.sk && !m.bk) {   // 1216 치마로
+        const len = Math.round((this.it.waistY - this.it.hemY) - m.pd), h = Math.max(10, Math.round((this.crotchY - this.it.hemY) - m.pd)), bw = Math.round(h * 0.5);
+        st.push({ ph: '분해', t: '안솔기·밑위 솔기 뜯기', d: '양쪽 다리 안솔기와, 가랑이에서 앞·뒤로 5cm 올라간 곳까지 밑위 솔기를 실뜯개로 뜯어 다리를 펼칩니다.', tools: '실뜯개', min: 40, lv: 2 });
+        st.push({ ph: '재단', t: `치마 길이 ${len}cm로 자르기`, d: `허리에서 ${len}cm 내려온 선에 접단 3cm를 더해 앞뒤 한 바퀴 표시하고 자릅니다. 잘라 낸 다리 천은 버리지 말고 덧천으로 씁니다.`, tools: '재단가위, 초크', min: 30, lv: 1 });
+        st.push({ ph: '재단', t: '앞·뒤 삼각 덧천 2장 자르기', d: `잘라 낸 다리 천에서 높이 ${h + 2}cm · 밑변 ${bw + 2}cm 삼각형 2장을 시접 1cm를 넣어 자릅니다. 천의 결(세로 방향)을 치마와 같게 맞춥니다.`, tools: '재단가위, 초크, 자', min: 25, lv: 2 });
+        st.push({ ph: '봉제', t: '삼각 덧천 박기', d: '앞·뒤 가운데의 벌어진 자리에 덧천을 겉끼리 대고 양옆을 박은 뒤, 위쪽 밑위 솔기는 겹쳐 일자로 상침합니다. 시접은 오버록으로 정리합니다.', tools: '재봉틀, 시침핀, 오버록', min: 50, lv: 2 });
+        st.push({ ph: '봉제', t: '밑단 접어 박기', d: '밑단을 1cm · 2cm 두 번 접어 다린 뒤 한 바퀴 박습니다. 덧천 끝이 치마 밑단과 같은 높이가 되게 맞춥니다.', tools: '재봉틀, 다리미', min: 25, lv: 1 });
+        pat.push('안솔기 뜯기', `삼각 덧천 2장 (높이 ${h}cm)`, `치마 길이 ${len}cm`);
+      }
+      else if (m.bk) { st.push({ ph: '재단', t: '숏팬츠 밑단으로 자르기', d: '고친 패턴의 빨간 다리 라인을 따라 자르고, 다리 둘레는 접어 박거나 고무 바인딩으로 마감합니다.', tools: '재단가위', min: 45, lv: 2 }); pat.push('다리 라인'); }
       else if (m.pd > 0.4) { st.push({ ph: '재단', t: `${this.it.skirt ? '치마' : '바지'} 기장 ${round(m.pd)}cm 줄이기`, d: `${this.it.skirt ? '' : '양쪽 다리 '}밑단에서 ${round(m.pd)}cm 위에 접단 3cm를 더한 선을 표시해 자르고, 접어 다린 뒤 공그르기합니다.`, tools: '재단가위, 초크, 다리미', min: 40, lv: 1 }); pat.push(`밑단 ${round(m.pd)}cm`); }
       if (m.wu < -0.4) { st.push({ ph: '재단', t: `허리선 ${round(-m.wu)}cm 내리기`, d: '허리 밴드를 떼고 그 아래 천을 내린 만큼 잘라 낸 뒤 밴드를 다시 답니다.', tools: '실뜯개, 재단가위', min: 60, lv: 3 }); pat.push('허리선'); }
       if (m.wu > 0.4) st.push({ ph: '봉제', t: `허리선 ${round(m.wu)}cm 올리기`, d: '원단을 늘릴 수 없어 밴드 아래에 같은 높이의 천을 덧대 이어 붙입니다.', tools: '재봉틀', min: 60, lv: 3 });
@@ -15029,6 +15065,10 @@ function meshCats(e) {
       opt('orig', '원본', [0, 0, 0, 0], W0),
       opt('low', '로우라이즈', [1, 0, 0, 2], { wu: -5 }),
       opt('high', '하이웨이스트', [0, 1, 2, 0], { wu: 4 })] },
+    ...(it.skirt ? [] : [{ key: 'skirt', name: '치마로', keys: ['mx'], parts: ['body'], opts: [   // 1216: 바지 → 치마 (안솔기를 뜯고 앞뒤 삼각 덧천)
+      opt('orig', '원본', [0, 0, 0, 0], { sk: 0 }),
+      ...[['mini', '미니 스커트', [1, 1, 0, 2], 42], ['knee', '무릎 A라인', [0, 1, 1, 1], 55], ['midi', '미디 A라인', [0, 1, 2, 0], 68]]
+        .map(([k, n, v, len]) => opt(k, n, v, { sk: 1, bk: false, pel: false, pt: 0, ph: 0, pd: pl(((it.waistY || 98) - (it.hemY || 11)) - len) }))] }]),
   ];
 }
 function catsFor(e) {
@@ -16131,6 +16171,9 @@ const THUMB_FOCUS = {             // per-part camera for sketchbook thumbnails: 
   waist: () => [14, 110, WAIST_H - 4],
 };
 function renderStates(states, kind, focus) {
+  window.__rwThumbing = true; try { return renderStates0(states, kind, focus); } finally { window.__rwThumbing = false; }
+}
+function renderStates0(states, kind, focus) {
   const keep = clone(S), keepRef = S, cp = camera.position.clone(), ctg = controls.target.clone(), sz = renderer.getSize(new THREE.Vector2()), urls = [], hv = handlesG.visible, ry = rig.rotation.y;
   handlesG.visible = false; for (const e of Object.values(ENG)) e.seams.visible = false; rig.rotation.y = 0;
   renderer.setSize(440, 520, false); camera.aspect = 440 / 520; camera.updateProjectionMatrix(); renderer.setClearColor(0xdfe7f0, 1);
@@ -19936,7 +19979,7 @@ function feasibility() {
         else if (room < tol + 4) add('warn', e, `엉덩이 여유가 ${room.toFixed(1)}cm라 꼭 맞아요.`, '걸을 때 불편하면 밑단 옆선에 트임을 넣으세요.');
         const hemG = e.fabricHemG(s); if (hemG < BODY.hip * 0.95 && e.it.waistY - e.hemYOf(s) > 45) add('warn', e, `밑단 둘레(${hemG.toFixed(0)}cm)가 좁고 기장이 길어 걷기 어려워요.`, '뒤 중심이나 옆에 트임(15cm 정도)을 넣으세요.'); }
     }
-    if (e.kind === 'pants' && !e.it.skirt) {
+    if (e.kind === 'pants' && !e.it.skirt && !(s && s.mx && s.mx.sk)) {   // 1216: 치마로 바꾸면 다리·발 검사는 하지 않아요
       // PANTS — the 3D legs never go inside the body, so these use the planned (cut) girths against the scanned legs
       const M = matOf(e, 'body'), tol = M.knit ? -3 : 0, word = M.knit ? '니트라 조금 늘어나지만' : '신축이 없는 원단이라';
       const per = (r) => { let L = 0; for (let j = 0; j < NLEG; j++) { const a = (j / NLEG) * TAU, b = ((j + 1) / NLEG) * TAU, k = (j + 1) % NLEG; L += Math.hypot(r[k] * Math.sin(b) - r[j] * Math.sin(a), r[k] * Math.cos(b) - r[j] * Math.cos(a)); } return L; };
@@ -19986,7 +20029,8 @@ function feasPopSync() {
 function feasPopToggle() { if ($('#feasPop')) feasPopClose(); else if (LAST_FEAS.length) { feasPopOpen(); feasPopSync(); } }
 const _updateHUD_FE = updateHUD;
 updateHUD = function () {
-  _updateHUD_FE(); LAST_FEAS = feasibility(); const nb = LAST_FEAS.filter((w) => w.lv === 'bad').length, nw = LAST_FEAS.length - nb;
+  _updateHUD_FE(); if (window.__rwThumbing) return;   // 1216: 부위 카드 그림을 만드는 동안(다른 상태로 잠깐 바꿔 그림)은 실현 가능성 경고를 내지 않아요
+  LAST_FEAS = feasibility(); const nb = LAST_FEAS.filter((w) => w.lv === 'bad').length, nw = LAST_FEAS.length - nb;
   if (LAST_FEAS.length) $('#hud').insertAdjacentHTML('beforeend', `<button class="m feascell ${nb ? 'bad' : 'warn'}" id="feasOpen"><span class="k">실현 가능성</span><span class="v sm">${nb ? `불가 ${nb}` : ''}${nb && nw ? ' · ' : ''}${nw ? `주의 ${nw}` : ''}</span><span class="s">눌러서 보기</span></button>`);
   T('feasOpen', feasPopToggle); feasPopSync();   // 1123
   if (nb > FEAS_BAD) toast(`현실에서 만들기 어려운 수정이 있어요: ${LAST_FEAS.find((w) => w.lv === 'bad').t}`); FEAS_BAD = nb;
