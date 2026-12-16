@@ -27503,11 +27503,12 @@ $('#ftGo').onclick = async () => {
 };
 $('#ftX').onclick = () => { stopLive(); F.el.hidden = true; };
 /* 12-17: 입어 보는 동안 소리(시작 · 끝나기 5초 전부터 째깍 · 끝)와 녹화 — 영상은 이 화면에만 두고 '영상 저장'을 눌러야 파일로 남아요 · 다음 사람이 시작하면 지워요 */
-const LV = { on: false, sec: 99, rec: null, cv: null, blob: null, ext: 'webm' };
+const LV = { on: false, sec: 99, rec: null, cv: null, blob: null, ext: 'webm', clip: null };
+window.__ftClip = () => LV.clip;   // 여권에 붙일 작은 영상 (약 2MB · 소리 없음 · iPhone도 되는 mp4일 때만)
 $('#ftVid').insertAdjacentHTML('beforeend', '<span id="ftRec" hidden><i></i>녹화 중</span><button id="ftRecSave" type="button" hidden>녹화 영상 저장</button>');
 document.head.insertAdjacentHTML('beforeend', '<style>#ftRec,#ftRecSave{position:absolute;left:16px;bottom:16px;z-index:6;border-radius:999px;font-family:inherit;font-size:15px;line-height:1;font-weight:700}#ftRec{left:auto;right:16px;display:flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(13,17,32,.72);color:#fff}#ftRec i{width:11px;height:11px;border-radius:50%;background:#ff4d4d;animation:ftRecB 1s infinite}#ftRecSave{border:0;padding:13px 20px;background:#fbf9f4;color:#1f2f52;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)}#ftRecSave:hover{background:#e7b765}#ftRec[hidden],#ftRecSave[hidden]{display:none}@keyframes ftRecB{50%{opacity:.25}}</style>');
 const lvBeep = (k) => { try { window.__beep?.[k](); } catch { /* 소리를 못 내는 기기 */ } };
-function lvClear() { LV.blob = null; $('#ftRecSave').hidden = true; }
+function lvClear() { LV.blob = null; LV.clip = null; $('#ftRecSave').hidden = true; }
 function lvStart() {
   lvClear(); const v = $('#ftOut'), W = v.videoWidth & ~1, H = v.videoHeight & ~1, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   try {
@@ -27517,9 +27518,14 @@ function lvStart() {
     r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     r.onstop = () => { if (LV.rec === r) LV.rec = null; if (!parts.length) return; LV.blob = new Blob(parts, { type: (type || 'video/webm').split(';')[0] }); $('#ftRec').hidden = true; $('#ftRecSave').hidden = LV.on || F.el.hidden; };
     r.start(500); draw(); $('#ftRec').hidden = false;
+    try {   // 여권용 작은 영상을 같이 찍어요
+      const mt = ['video/mp4;codecs=avc1.42E01E', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t)); if (mt) {
+        const c2 = document.createElement('canvas'), k = Math.min(1, 640 / W), g2 = c2.getContext('2d'), ps = []; c2.width = Math.round(W * k / 2) * 2; c2.height = Math.round(H * k / 2) * 2; g2.drawImage(v, 0, 0, c2.width, c2.height);
+        const r2 = new MediaRecorder(c2.captureStream(20), { mimeType: mt, videoBitsPerSecond: 1.1e6 }), d2 = () => { if (LV.rec2 !== r2) return; if (v.srcObject && v.videoWidth) g2.drawImage(v, 0, 0, c2.width, c2.height); setTimeout(d2, 50); };
+        LV.rec2 = r2; r2.ondataavailable = (e) => { if (e.data.size) ps.push(e.data); }; r2.onstop = () => { if (LV.rec2 === r2) LV.rec2 = null; const b = new Blob(ps, { type: 'video/mp4' }); if (b.size > 20000 && b.size < 7.5e6) LV.clip = b; }; r2.start(500); d2(); } } catch (e) { console.warn('여권용 영상', e); LV.rec2 = null; }
   } catch (e) { console.warn('입어 보기 녹화', e); LV.rec = null; }
 }
-function lvStop() { $('#ftRec').hidden = true; try { if (LV.rec && LV.rec.state !== 'inactive') LV.rec.stop(); } catch { /* 이미 끝남 */ } }
+function lvStop() { $('#ftRec').hidden = true; try { if (LV.rec && LV.rec.state !== 'inactive') LV.rec.stop(); } catch { /* 이미 끝남 */ } try { if (LV.rec2 && LV.rec2.state !== 'inactive') LV.rec2.stop(); } catch { /* 이미 끝남 */ } }
 $('#ftRecSave').onclick = () => { if (!LV.blob) return; const a = document.createElement('a'), u = URL.createObjectURL(LV.blob); a.href = u; a.download = `rewear_입어보기_${Date.now()}.${LV.ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 20000); };
 setInterval(() => {   /* 소리 · 녹화: 화면에 AI 영상이 나오기 시작할 때부터 끝날 때까지 */
   const live = !!rt && t0 > 0 && !!$('#dkOut').srcObject && $('#ftOut').videoWidth > 0 && !F.el.hidden;
@@ -27906,7 +27912,7 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       <button class="tlink" id="tQuit" type="button" data-st="live">그만하기</button>
       <div data-st="shot" style="display:grid;gap:12px">
         <button class="tbig" id="tAttach" type="button">여권에 붙이기</button>
-        <p class="tnote" style="text-align:center">이 사진은 내 QR 링크에만 붙고 1시간 뒤 지워져요.<br>공개용 여권에는 들어가지 않아요.</p>
+        <p class="tnote" style="text-align:center">사진과 짧은 영상은 내 QR 링크에만 붙고 1시간 뒤 지워져요.<br>공개용 여권에는 들어가지 않아요.</p>
         <div class="t2"><button id="tRetake" type="button">다시 찍기</button><button id="tSave" type="button">사진 저장</button></div>
         <button class="tlink" id="tNoPhoto2" type="button">사진 없이 여권 받기</button>
       </div>
@@ -27943,7 +27949,7 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       if (src && src.tagName === 'CANVAS') { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); box.appendChild(c); }
       else if (src) { const i = new Image(); i.src = src.src; box.appendChild(i); } return !!src; }
     /* 1216: 착용 사진을 붙인 여권 페이지 주소 (GitHub Pages의 p.html · #w=압축한 여권 요약 + 사진 주소) */
-    const PASS_PAGE = 'https://wjsgowls1234.github.io/rewear-expo/p.html?v=1217c';   /* ?v= : 폰에 남은 예전 페이지를 쓰지 않게 · p.html을 고치면 같이 바꿔요 */
+    const PASS_PAGE = 'https://wjsgowls1234.github.io/rewear-expo/p.html?v=1217d';   /* ?v= : 폰에 남은 예전 페이지를 쓰지 않게 · p.html을 고치면 같이 바꿔요 */
     async function passLink(photo) {
       const P = window.__ppPub; if (!P || !P.id) return '';
       const g = $('#guideBody'), tr = g && g.querySelector('.pp-trust');
@@ -27956,11 +27962,13 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       /* 리폼 전·후 그림도 함께 올려요 (1시간 보관) */
       const up = async (src) => { if (!src) return ''; try { const im = new Image(); im.src = src; await im.decode(); const k = Math.min(1, 560 / im.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82)), r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: b }), j = await r.json(); return r.ok && j.url ? new URL(j.url, location.href).href : ''; } catch { return ''; } };
-      const I = window.__ppImgs || {}, [af, bf] = await Promise.all([up(I.after), up(I.before)]);
-      const o = { ...P, tr: tr ? tr.textContent.trim().slice(0, 60) : '', ph: photo, af, bf, ca: care, e, ts: Date.now() };
+      const I = window.__ppImgs || {};
+      const clip = async () => { const b = photo && window.__ftClip ? window.__ftClip() : null; if (!b) return ''; try { const c = new AbortController(), t = setTimeout(() => c.abort(), 20000), r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'video/mp4' }, body: b, signal: c.signal }), j = await r.json(); clearTimeout(t); return r.ok && j.url ? new URL(j.url, location.href).href : ''; } catch { return ''; } };
+      const [af, bf, vd] = await Promise.all([up(I.after), up(I.before), clip()]);
+      const o = { ...P, tr: tr ? tr.textContent.trim().slice(0, 60) : '', ph: photo, af, bf, ...(vd ? { vd } : {}), ca: care, e, ts: Date.now() };
       const raw = new TextEncoder().encode(JSON.stringify(o)), b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
       let pk = ''; try { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(raw); w.close(); pk = 'z' + b64(new Uint8Array(await new Response(cs.readable).arrayBuffer())); } catch { pk = 'r' + b64(raw); }
-      const base = /github\.io$/.test(location.hostname) ? new URL('p.html?v=1217c', location.href).href : PASS_PAGE;
+      const base = /github\.io$/.test(location.hostname) ? new URL('p.html?v=1217d', location.href).href : PASS_PAGE;
       /* 12-17: 여권 내용은 사진처럼 서버에 잠깐 두고 QR에는 짧은 주소만 (전: 내용을 QR에 다 넣어 너무 촘촘해서 폰 카메라가 못 읽었어요) */
       try { const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: pk }), j = await r.json(), id = r.ok && (String(j.url || '').match(/\/s\/([\w-]{6,40})$/) || [])[1]; if (id) return base + '#s=' + id + '&p=' + encodeURIComponent(P.id); } catch { /* 안 되면 예전처럼 내용까지 */ }
       return base + '#w=' + pk;

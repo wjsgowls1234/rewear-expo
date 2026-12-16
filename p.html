@@ -228,8 +228,13 @@ ul.tips{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:15px}
   if (ba) ba.querySelectorAll('img').forEach((x) => (x.onerror = () => { const h = ba.nextElementSibling; ba.remove(); if (h && h.classList.contains('hint')) h.remove(); }));   // 전후 그림도 1시간 뒤 지워져요
   if (PUB) scrollTo(0, 0);
   const im = document.getElementById('wearImg'); if (im) im.onerror = () => { im.hidden = true; document.getElementById('wearGone').hidden = false; };
+  // 12-17: 움직이는 착용샷 — 사진을 먼저 보여 주고, 짧은 영상이 준비되면 그 자리에서 소리 없이 반복해요 (안 되면 사진 그대로)
+  if (im && alive && P.vd) (async () => { try { const u = await pic(url(P.vd)); if (!u.startsWith('blob:')) return; const b = await (await fetch(u)).blob(), v = document.createElement('video');
+    v.muted = v.defaultMuted = v.loop = v.autoplay = v.playsInline = true; for (const k of ['muted', 'loop', 'autoplay', 'playsinline']) v.setAttribute(k, ''); v.setAttribute('aria-label', '리폼한 옷을 AI로 입어 본 짧은 영상'); v.id = 'wearVid'; v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none';
+    let on = false; const show = () => { if (on || !v.videoWidth) return; on = true; v.style.cssText = `display:block;width:100%;height:auto;aspect-ratio:${v.videoWidth} / ${v.videoHeight}`; im.remove(); document.getElementById('wearGone').hidden = true; };
+    v.onloadeddata = show; v.onplaying = show; v.onerror = () => { if (!on) v.remove(); }; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); im.parentElement.insertBefore(v, im); v.play().catch(() => { v.controls = true; }); } catch { /* 사진 그대로 */ } })();
   // 공개용: 착용 사진을 뺀 같은 여권
-  const pubLink = async () => { const { ph, ...rest } = P; if (ph) rest.ws = 1; const raw = new TextEncoder().encode(JSON.stringify(rest)); let pk;
+  const pubLink = async () => { const { ph, vd, ...rest } = P; if (ph) rest.ws = 1; const raw = new TextEncoder().encode(JSON.stringify(rest)); let pk;
     try { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(raw); w.close(); pk = 'z' + b64(new Uint8Array(await new Response(cs.readable).arrayBuffer())); } catch { pk = 'r' + b64(raw); }
     return location.href.split('#')[0] + '#w=' + pk + '&pub=1'; };
   const pv = document.getElementById('pubView'); if (pv) pv.onclick = async (ev) => { ev.preventDefault(); location.href = await pubLink(); location.reload(); };
