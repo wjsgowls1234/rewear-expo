@@ -18842,6 +18842,7 @@ function scSrvAuto() {
   })().finally(() => { setTimeout(() => { scSrvAutoBusy = null; }, 20000); }));
 }
 scSrvAuto();
+setInterval(() => { if (!document.hidden) scSrvAuto(); }, 180000);   // 12-17: 전시 중 서버 주소가 바뀌어도(무료 주소 60분) 새로고침 없이 3분 안에 따라가요
 function scSrvBoxHTML(stale) {
   const cur = (() => { try { return JSON.parse(localStorage.getItem(SCANKEY) || '{}').server || ''; } catch { return ''; } })();
   return `<details class="ops-note"${stale ? ' open' : ''}><summary>운영자용 설정 · 스캔 서버 주소</summary><div class="ctl sc-srv">${stale ? '<p class="hint sc-off">저장된 스캔 서버 주소에 연결할 수 없어요. 서버를 다시 켜면 주소가 바뀌어요. Colab 노트북 4번 셀에 나온 새 주소를 넣어 주세요.</p>' : ''}<label for="scServer"><span>스캔 서버 주소</span></label><div class="sc-row"><input id="scServer" type="url" placeholder="https://….trycloudflare.com/?k=…" value="${escapeHTML(cur)}"><button class="big" id="scServerSave" type="button">연결하고 촬영하기</button></div>
