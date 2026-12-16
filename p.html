@@ -142,10 +142,16 @@ ul.tips{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:15px}
   } catch (e) { return fail('이 휴대폰의 브라우저가 여권을 풀지 못했어요. 다른 브라우저로 열어 보세요.'); }
   if (!P || !P.id) return fail('여권 번호가 없어요.');
   const url = (u) => (/^https?:\/\//.test(u || '') ? u : '');
+  // 12-17: 사진은 스캔 서버(무료 주소)에 있어요 → Pinggy 안내 화면을 건너뛰어 받고, 그사이 서버 주소가 바뀌었으면 지금 주소에서 다시 받아요
+  const PG = /^https:\/\/[\w.-]+\.pinggy(-free)?\.link\//, TMP = /^https:\/\/[\w.-]+\.(pinggy(-free)?\.link|trycloudflare\.com)\/s\//;
+  const grab = async (u) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch(u, { cache: 'no-store', signal: c.signal, headers: PG.test(u) ? { 'X-Pinggy-No-Screen': '1' } : {} }), b = r.ok ? await r.blob() : null; return b && /^image\//.test(b.type) ? URL.createObjectURL(b) : ''; } catch { return ''; } finally { clearTimeout(t); } };
+  let nowP = null; const nowBase = () => nowP || (nowP = (async () => { const m = /^([\w-]+)\.github\.io$/i.exec(location.hostname), rp = location.pathname.split('/').filter(Boolean)[0];
+    for (const [u, h] of [m && rp ? [`https://api.github.com/repos/${m[1]}/${rp}/contents/server.json`, { Accept: 'application/vnd.github.raw+json' }] : null, [new URL('server.json', location.href).href, {}]].filter(Boolean)) { try { const r = await fetch(u, { cache: 'no-store', headers: h }); if (r.ok) return new URL((await r.json()).server).origin; } catch { /* 다음 주소로 */ } } return ''; })());
+  const pic = async (u) => { if (!TMP.test(u)) return u; let b = await grab(u); if (!b) { const o = await nowBase(), x = new URL(u); if (o && o !== x.origin) b = await grab(o + x.pathname); } return b || u; };
   const items = P.it && P.it.length ? P.it : String(P.n || '').split(' + ').filter(Boolean).map((x) => [x, '']);
   const nIt = Math.max(1, items.length), a = P.a || [0, 0, 0], tot = Math.max(a[0] + a[1] + a[2], 1), pc = (x) => (100 * x / tot).toFixed(1) + '%', I = P.i;
   const STG = ['설계안', '설계 확정', '만드는 중', '완성'], on = Math.max(0, STG.indexOf(P.s || '설계안'));
-  const left = P.ts ? Math.ceil((P.ts + 3600e3 - Date.now()) / 60e3) : null, photo = PUB ? '' : url(P.ph), alive = !!photo && (left == null || left > 0);
+  const left = P.ts ? Math.ceil((P.ts + 3600e3 - Date.now()) / 60e3) : null, photo0 = PUB ? '' : url(P.ph), alive = !!photo0 && (left == null || left > 0), [photo, af, bf] = await Promise.all([alive ? pic(photo0) : photo0, pic(url(P.af)), pic(url(P.bf))]);
   const shotDay = P.ts ? (() => { const d = new Date(P.ts); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; })() : (P.d || '');
   document.title = `${P.t || '리폼'} · REWEAR 리폼 여권`;
   // 관리 기호
@@ -177,7 +183,6 @@ ul.tips{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:15px}
   const scissors = '<svg viewBox="0 0 56 24" aria-hidden="true"><path d="M2 12h38"/><circle cx="46" cy="6.5" r="4"/><circle cx="46" cy="17.5" r="4"/><path d="M40 12l3.2-3M40 12l3.2 3"/></svg>';
   const tree = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l-7 9h4l-6 8h5l-5 7h18l-5-7h5l-6-8h4z"/><path d="M16 27v3"/></svg>';
   const drop = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c-5 7-9 11-9 16a9 9 0 0 0 18 0c0-5-4-9-9-16z"/><path d="M11.5 20.5a4.5 4.5 0 0 0 4.5 4.5"/></svg>';
-  const af = url(P.af), bf = url(P.bf);
   app.innerHTML = `<article class="pass">
     <div class="ph"><div class="ph-top"><span>REWEAR · 리폼 여권</span><span class="badge">${esc(STG[on])}</span></div>
       <div class="route"><div><small>출발 · From</small><b>원래 옷 ${items.length || 1}벌</b><span>${items.map((x) => esc(x[0])).join(' +<br>')}</span></div>${scissors}
