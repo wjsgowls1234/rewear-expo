@@ -14007,7 +14007,40 @@ function meshInteract() {
   });
 }
 
-function mkEngine(id, it) { if (it.mesh) return new MeshEngine(id, it); return it.kind === 'skirt' ? new SkirtEngine(id, it) : it.kind === 'pants' ? (it.skirt ? new GSkirtEngine(id, it) : new PantsEngine(id, it)) : new TopEngine(id, it); }
+// 혜진 12-16: 스캔한 옷은 스캔할 때 자세(두 팔 각도)대로 찍혀 패턴 조각도 좌우가 달라요. 패턴사 기준으로 조각은 좌우 대칭:
+//   앞판·뒤판(한 장) = 목둘레 가운데 ↔ 밑단 가운데를 세로로 세운 뒤 넓은 쪽 반을 거울로 복사 · 짝 조각(소매 왼/오른, 바지 앞·뒤 왼/오른) = 넓은 쪽을 뒤집어 같은 모양으로
+//   3D 옷은 스캔 그대로 둬요
+function symGeom(it) {
+  if (!it || it._sym || !Array.isArray(it.geom)) return; it._sym = 1;
+  const area = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+  const loop = (g) => g.edges.flatMap((e) => e.pts.slice(0, -1)), gArea = (g) => area(loop(g));
+  const mid = (E) => { const pp = E.flatMap((e) => e.pts); if (!pp.length) return null; const xs = pp.map((p) => p[0]); const x = (Math.min(...xs) + Math.max(...xs)) / 2; return [x, pp.reduce((a, p) => a + p[1], 0) / pp.length]; };
+  const half = (g) => {
+    const A = mid(g.edges.filter((e) => /목둘레|허리선/.test(e.label || ''))), B = mid(g.edges.filter((e) => e.kind === 'hem')); if (!A || !B) return;
+    const ang = Math.atan2(B[0] - A[0], B[1] - A[1]), c = Math.cos(ang), sn = Math.sin(ang), rot = (p) => { const x = p[0] - A[0], y = p[1] - A[1]; return [x * c - y * sn, x * sn + y * c]; };   // 가운데 선이 x = 0 세로가 되게
+    const segs = []; g.edges.forEach((e) => { const P = e.pts.map(rot); for (let i = 0; i + 1 < P.length; i++) segs.push({ a: P[i], b: P[i + 1], label: e.label, kind: e.kind }); });
+    const pick = (S) => {   // S쪽(x·S ≥ 0)에 남는 사슬: 가운데에서 시작해 가운데에서 끝나요
+      const n = segs.length; let st = segs.findIndex((q) => q.a[0] * S < 0); if (st < 0) return null; const out = []; let on = false;
+      for (let k = 0; k < n; k++) { const q = segs[(st + k) % n], ia = q.a[0] * S >= 0, ib = q.b[0] * S >= 0;
+        const cut = () => { const t = q.a[0] / (q.a[0] - q.b[0]); return [0, q.a[1] + t * (q.b[1] - q.a[1])]; };
+        if (ia && ib) out.push({ ...q }); else if (!ia && ib) out.push({ ...q, a: cut() }); else if (ia && !ib) { out.push({ ...q, b: cut() }); if (on) break; }
+        if (ib) on = true; }
+      return out.length ? out : null; };
+    const L = pick(-1), Rr = pick(1); if (!L || !Rr) return;
+    const ar = (ch) => area([ch[0].a, ...ch.map((q) => q.b)]), ch = ar(L) >= ar(Rr) ? L : Rr;
+    const mir = ch.slice().reverse().map((q) => ({ a: [-q.b[0], q.b[1]], b: [-q.a[0], q.a[1]], label: q.label, kind: q.kind })), all = ch.concat(mir);
+    const back = (p) => { const x = p[0], y = p[1]; return [x * c + y * sn + A[0], -x * sn + y * c + A[1]]; };
+    const edges = []; for (const q of all) { const L_ = edges[edges.length - 1]; if (L_ && L_.label === q.label && L_.kind === q.kind) L_.pts.push(back(q.b)); else edges.push({ label: q.label, kind: q.kind, pts: [back(q.a), back(q.b)] }); }
+    if (edges.length > 1 && edges[0].label === edges[edges.length - 1].label && edges[0].kind === edges[edges.length - 1].kind) { const z = edges.pop(); edges[0].pts = z.pts.concat(edges[0].pts.slice(1)); }
+    g.edges = edges;
+  };
+  const twin = (a, b) => { if (!a || !b) return; const [big, small] = gArea(a) >= gArea(b) ? [a, b] : [b, a], xs = loop(big).map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+    small.edges = big.edges.slice().reverse().map((e) => ({ ...e, pts: e.pts.slice().reverse().map((p) => [x0 + x1 - p[0], p[1]]) })); };
+  const G = it.geom, by = (re) => G.filter((g) => re.test(g.name || ''));
+  if (it.kind === 'top') { G.filter((g) => !g.fold && /^(앞판|뒤판)$/.test(g.name || '')).forEach((g) => { try { half(g); } catch (er) { console.warn('대칭', g.name, er); } }); const sl = by(/^소매/); twin(sl[0], sl[1]); }
+  else { twin(...by(/^앞판/)); twin(...by(/^뒤판/)); }
+}
+function mkEngine(id, it) { if (it.mesh) { symGeom(it); return new MeshEngine(id, it); } return it.kind === 'skirt' ? new SkirtEngine(id, it) : it.kind === 'pants' ? (it.skirt ? new GSkirtEngine(id, it) : new PantsEngine(id, it)) : new TopEngine(id, it); }
 // ---- 입는 높이 (wear height) for pants and GarmentCode skirts — the elastic skirt has its own (s.shift) ----
 function wearSlider(e) {
   const s = e.s, L = e.lim(), w = s.wear || 0, noun = e.it.skirt ? '치마' : '바지';
