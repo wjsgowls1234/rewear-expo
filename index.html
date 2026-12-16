@@ -13820,7 +13820,7 @@ class MeshEngine {
       RS('mxWc', 'wc', '가슴 둘레 줄이기'); RS('mxWh', 'wh', '밑단 둘레 줄이기'); RS('mxWs', 'ws', '소매통 줄이기'); TG('mxTel', 'tel', '밑단 고무줄');
     } else {
       RS('mxPd', 'pd', '바지 밑단 줄이기'); RS('mxWu', 'wu', '허리선 높이'); RS('mxWb', 'wb', '뒤 허리 높이 차'); TG('mxBk', 'bk', '숏팬츠 밑단');
-      RS('mxBc', 'bc', '가랑이 높이'); RS('mxBg', 'bg', '가랑이 폭'); RS('mxBh', 'bh', '옆선 높이'); RS('mxBs', 'bs', '라인 곡선'); RS('mxBb', 'bb', '뒤 덮기');
+      RS('mxBc', 'bc', '가랑이 높이'); RS('mxBg', 'bg', '가랑이 폭'); RS('mxBh', 'bh', '옆선 높이'); RS('mxBs', 'bs', '밑단 곡선'); RS('mxBb', 'bb', '뒤 덮기');
       RS('mxPt', 'pt', '허벅지 둘레 줄이기'); RS('mxPh', 'ph', '밑단 둘레 줄이기'); TG('mxPel', 'pel', '밑단 고무줄');
     }
   }
@@ -13856,7 +13856,7 @@ class MeshEngine {
 //   Shift + 끌기(또는 오른쪽 버튼): 화면 돌리기 · Esc: 끄는 중 취소 · Tab: 상의 ↔ 하의 · Ctrl/⌘ + Z: 되돌리기(편집기 기본)
 // =====================================================================================================
 const MX_RANGE = { d: [0, 15], s: [0, 15], wc: [0, 20], wh: [0, 30], ws: [0, 12], pd: [0, 60], pt: [0, 25], ph: [0, 30], wu: [-12, 10], wb: [-5, 8], bc: [55, 67.5], bg: [0, 8], bh: [0, 25], bs: [-5, 6], bb: [0, 15], nf: [0, 15], nb: [0, 10], nx: [0, 6], nw: [0, 5], rs: [0, 5], sc: [0, 4] };
-const MX_NAME = { d: '상의 밑단', s: '소매 (양쪽)', nf: '앞 목 파임', nb: '뒤 목 파임', nx: '목 너비 (한쪽)', nw: '어깨 좁히기', rs: '겨드랑이 올리기', sc: '진동 파임', pd: '바지 밑단 (양쪽)', wc: '가슴 둘레', wh: '밑단 둘레', ws: '소매통 (양쪽)', pt: '허벅지 둘레 (양쪽)', ph: '바지 밑단 둘레 (양쪽)', wu: '바지 허리선 높이', wb: '뒤 허리 높이 차', bc: '가랑이 높이', bg: '가랑이 폭 (한쪽)', bh: '옆선 높이', bs: '라인 곡선', bb: '뒤 덮기' };
+const MX_NAME = { d: '상의 밑단', s: '소매 (양쪽)', nf: '앞 목 파임', nb: '뒤 목 파임', nx: '목 너비 (한쪽)', nw: '어깨 좁히기', rs: '겨드랑이 올리기', sc: '진동 파임', pd: '바지 밑단 (양쪽)', wc: '가슴 둘레', wh: '밑단 둘레', ws: '소매통 (양쪽)', pt: '허벅지 둘레 (양쪽)', ph: '바지 밑단 둘레 (양쪽)', wu: '바지 허리선 높이', wb: '뒤 허리 높이 차', bc: '가랑이 높이', bg: '가랑이 폭 (한쪽)', bh: '옆선 높이', bs: '밑단 곡선', bb: '뒤 덮기' };
 const MX_PANTS_IDS = new Set(['pd', 'pt', 'ph', 'wu', 'wb', 'bc', 'bg', 'bh', 'bs', 'bb']);
 function meshInteract() {
   const MC = MESHCORE, core = MC.core, el = renderer.domElement, host = el.parentElement || document.body;
