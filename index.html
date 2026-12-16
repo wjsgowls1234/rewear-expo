@@ -19176,7 +19176,7 @@ async function startCamera() {
       if (ph && ph.deviceId !== cur) { SC.deviceId = ph.deviceId; return startCamera(); } } catch { /* no list */ }
   } catch (ex) { toast(ex && ex.name === 'NotAllowedError' ? '카메라 권한을 허용해 주세요. 주소창의 카메라 아이콘에서 바꿀 수 있어요' : '이 화면에서는 카메라를 쓸 수 없어요. 찍어 둔 영상을 골라 주세요'); SC.step = 'info'; renderScan(); }
 }
-/* 12-14: 촬영 소리 (카운트다운 · 시작 · 끝나기 5초 전 · 끝) — 버튼을 누를 때 소리를 켜요 */ const BEEP = (() => { let ac = null; const tone = (f, d, v = 0.25) => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02); } catch { /* 소리를 못 내는 기기 */ } }; return { tick: () => tone(880, 0.12), go: () => tone(1320, 0.45, 0.35), warn: () => tone(660, 0.08, 0.18), end: () => { tone(1320, 0.18, 0.3); setTimeout(() => tone(990, 0.35, 0.3), 220); } }; })();
+/* 12-14: 촬영 소리 (카운트다운 · 시작 · 끝나기 5초 전 · 끝) — 버튼을 누를 때 소리를 켜요 */ const BEEP = (() => { let ac = null; const tone = (f, d, v = 0.25) => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02); } catch { /* 소리를 못 내는 기기 */ } }; return { tick: () => tone(880, 0.12), go: () => tone(1320, 0.45, 0.35), warn: () => tone(660, 0.08, 0.18), end: () => { tone(1320, 0.18, 0.3); setTimeout(() => tone(990, 0.35, 0.3), 220); } }; })(); window.__beep = BEEP;
 function record() {
   if (!SC.stream) return; const cnt = $('#scCount'), hud = $('#scHud'), btn = $('#scRec'); btn.disabled = true; let n = CD_SEC; cnt.hidden = false; cnt.textContent = n; BEEP.tick();
   SC.timer = setInterval(() => {
@@ -27426,7 +27426,7 @@ const F = { el: $('#rwFit'), orig: null, now: null, view: 'new', switched: false
 function ftPick(v) { F.view = v; F.el.querySelectorAll('.ft-card').forEach((c) => c.classList.toggle('on', c.dataset.v === v)); }
 async function ftWear(v) { const g = v === 'orig' ? F.orig : F.now; if (!g) return; ftPick(v); await wear({ ...g }); }
 async function openFit() {
-  P.hidden = true; F.el.hidden = false; F.switched = false; F.was = false; CAMS.ok = false; camStop(); window.__ftReset?.();
+  lvClear(); P.hidden = true; F.el.hidden = false; F.switched = false; F.was = false; CAMS.ok = false; camStop(); window.__ftReset?.();
   const r = renderWorn();
   if (!r) { $('#ftSt').textContent = '편집기에서 옷을 먼저 입혀 주세요'; return; }
   const b = await toBlob(r.canvas), thumb = URL.createObjectURL(b);
@@ -27460,6 +27460,31 @@ $('#ftGo').onclick = async () => {
   await connectLive();
 };
 $('#ftX').onclick = () => { stopLive(); F.el.hidden = true; };
+/* 12-17: 입어 보는 동안 소리(시작 · 끝나기 5초 전부터 째깍 · 끝)와 녹화 — 영상은 이 화면에만 두고 '영상 저장'을 눌러야 파일로 남아요 · 다음 사람이 시작하면 지워요 */
+const LV = { on: false, sec: 99, rec: null, cv: null, blob: null, ext: 'webm' };
+$('#ftVid').insertAdjacentHTML('beforeend', '<span id="ftRec" hidden><i></i>녹화 중</span><button id="ftRecSave" type="button" hidden>녹화 영상 저장</button>');
+document.head.insertAdjacentHTML('beforeend', '<style>#ftRec,#ftRecSave{position:absolute;left:16px;bottom:16px;z-index:6;border-radius:999px;font:700 15px/1 inherit;font-family:inherit}#ftRec{display:flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(13,17,32,.72);color:#fff}#ftRec i{width:11px;height:11px;border-radius:50%;background:#ff4d4d;animation:ftRecB 1s infinite}#ftRecSave{border:0;padding:13px 20px;background:#fbf9f4;color:#1f2f52;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)}#ftRecSave:hover{background:#e7b765}#ftRec[hidden],#ftRecSave[hidden]{display:none}@keyframes ftRecB{50%{opacity:.25}}</style>');
+const lvBeep = (k) => { try { window.__beep?.[k](); } catch { /* 소리를 못 내는 기기 */ } };
+function lvClear() { LV.blob = null; $('#ftRecSave').hidden = true; }
+function lvStart() {
+  lvClear(); const v = $('#ftOut'), W = v.videoWidth & ~1, H = v.videoHeight & ~1, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  try {
+    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '', parts = [];
+    g.drawImage(v, 0, 0, W, H); const r = new MediaRecorder(c.captureStream(30), { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6e6 }); LV.cv = c; LV.rec = r; LV.ext = /mp4/.test(type) ? 'mp4' : 'webm';
+    const draw = () => { if (LV.rec !== r) return; if (v.srcObject && v.videoWidth) g.drawImage(v, 0, 0, W, H); setTimeout(draw, 33); };
+    r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    r.onstop = () => { if (LV.rec === r) LV.rec = null; if (!parts.length) return; LV.blob = new Blob(parts, { type: (type || 'video/webm').split(';')[0] }); $('#ftRec').hidden = true; $('#ftRecSave').hidden = LV.on || F.el.hidden; };
+    r.start(500); draw(); $('#ftRec').hidden = false;
+  } catch (e) { console.warn('입어 보기 녹화', e); LV.rec = null; }
+}
+function lvStop() { $('#ftRec').hidden = true; try { if (LV.rec && LV.rec.state !== 'inactive') LV.rec.stop(); } catch { /* 이미 끝남 */ } }
+$('#ftRecSave').onclick = () => { if (!LV.blob) return; const a = document.createElement('a'), u = URL.createObjectURL(LV.blob); a.href = u; a.download = `rewear_입어보기_${Date.now()}.${LV.ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 20000); };
+setInterval(() => {   /* 소리 · 녹화: 화면에 AI 영상이 나오기 시작할 때부터 끝날 때까지 */
+  const live = !!rt && t0 > 0 && !!$('#dkOut').srcObject && $('#ftOut').videoWidth > 0 && !F.el.hidden;
+  if (live && !LV.on) { LV.on = true; LV.sec = 99; lvBeep('go'); lvStart(); }
+  else if (!live && LV.on) { LV.on = false; lvStop(); lvBeep('end'); }
+  if (live) { const s = Math.ceil(SESSION - (performance.now() - t0) / 1000); if (s !== LV.sec) { LV.sec = s; if (s > 0 && s <= 5) lvBeep(s <= 3 ? 'tick' : 'warn'); } }
+}, 100);
 setInterval(() => {   /* 큰 화면: 영상 · 남은 시간 · 자동 전후 바꾸기 */
   if (F.el.hidden) return;
   const out = $('#dkOut').srcObject, inn = $('#dkIn').srcObject;
@@ -27578,7 +27603,7 @@ $('#ftGOn').onclick = () => (G.on ? gStop() : gStart());
 function gFire(name) {
   if (name === 'Thumb_Up') { if (!rt && !$('#ftGo').disabled) $('#ftGo').click(); }
   else if (name === 'Victory') { if (F.orig) { $('#ftAuto').checked = false; ftWear(F.view === 'orig' ? 'new' : 'orig'); } }
-  else if (name === 'Open_Palm') { if (window.__ftSnap) (async () => { for (let k = 3; k > 0; k--) { $('#ftGPop').textContent = String(k); await new Promise((r) => setTimeout(r, 900)); } $('#ftGPop').textContent = ''; window.__ftSnap(false); })(); else ftShot(true); }   /* 12/02 손바닥 → 3초 뒤 착용샷 */
+  else if (name === 'Open_Palm') { if (window.__ftSnap) (async () => { for (let k = 3; k > 0; k--) { $('#ftGPop').textContent = String(k); lvBeep('tick'); await new Promise((r) => setTimeout(r, 900)); } $('#ftGPop').textContent = ''; window.__ftSnap(false); })(); else ftShot(true); }   /* 12/02 손바닥 → 3초 뒤 착용샷 */
 }
 function gLoop() {
   if (!G.on) return;
