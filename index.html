@@ -19128,7 +19128,7 @@ function renderScan() {
   if (SC.step === 'phone') {                       // 휴대폰으로 찍기: QR로 같은 편집기를 휴대폰에서 열고, 휴대폰이 시작한 스캔을 여기서 이어 봐요
     // 12-14: QR은 편집기 전체(33MB) 대신 촬영만 하는 가벼운 capture.html 을 열어요. 스캔 옵션은 upload()와 같은 값을 그대로 넘겨요
     const s = scanServer(), o2 = SC.opts, u = new URL('capture.html', location.href), both = SC.mode === 'body' || !SC.profile;
-    u.search = new URLSearchParams({ s: s.base || location.origin, k: s.key, q: new URLSearchParams({ height: o2.height, mode: both ? 'both' : 'garment' }).toString() }).toString();
+    u.search = new URLSearchParams({ s: s.base || location.origin, k: s.key, q: new URLSearchParams({ height: o2.height, mode: both ? 'both' : 'garment' }).toString(), v: '1217' }).toString();   // v: 휴대폰에 남은 예전 촬영 페이지 대신 새 페이지
     B.innerHTML = `<div class="sc-phone"><canvas id="scQR" width="200" height="200" aria-label="휴대폰으로 열 QR 코드"></canvas><div class="sc-phtx"><b>휴대폰 카메라로 QR을 비춰 주세요</b>
       <p class="hint">휴대폰에서 촬영 화면만 바로 열려요. 휴대폰에서 찍으면 스캔이 시작되고, 진행 상황이 여기에도 그대로 나타나요.</p>
       <p class="hint sc-wait" id="scPhoneSt"><i></i>휴대폰에서 촬영을 기다리는 중</p><button class="linkbtn" id="scCopy" type="button">링크 복사</button></div></div>

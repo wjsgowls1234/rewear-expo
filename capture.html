@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>REWEAR · 스캔 촬영</title>
-<!-- 12-14: 전시 QR 전용 촬영 페이지. 편집기 전체(33MB)를 휴대폰에 받지 않고, 카메라 → 10초 뒤 30초 한 바퀴 촬영 → 스캔 서버로 보내기만 해요.
+<!-- 12-14: 전시 QR 전용 촬영 페이지. 편집기 전체(33MB)를 휴대폰에 받지 않고, 카메라 → 10초 뒤 25초 한 바퀴 촬영 → 스캔 서버로 보내기만 해요.
      진행 상황과 결과는 QR을 띄운 PC 편집기에 그대로 나와요 (PC는 /api/status 로 새 스캔을 알아채요).
      주소: capture.html?s=<서버>&k=<열쇠>&q=<스캔 옵션> — s가 없으면 편집기와 같은 server.json 에서 읽어요. -->
 <style>
@@ -24,13 +24,15 @@ button.ghost{flex:0 0 auto;background:#2a3550;color:#fff}button:disabled{opacity
 ol{list-style:none;padding:0;margin:16px 0 0;text-align:left}ol li{padding:7px 0;color:#8f9ab3}ol li.on{color:#fff;font-weight:700}ol li.past{color:#c9d1e3}ol li.past::before{content:"✓ "}
 </style></head><body><div id="app"></div>
 <script>
-const $ = (s) => document.querySelector(s), app = $('#app'), P = new URLSearchParams(location.search), REC_SEC = 30, CD_SEC = 10; /* 12-14: 10초 뒤 30초 촬영 */
+const $ = (s) => document.querySelector(s), app = $('#app'), P = new URLSearchParams(location.search), REC_SEC = 25, CD_SEC = 10; /* 12-17: 10초 뒤 25초 촬영 */
+/* 12-17: 지금 스캔 서버 주소(Pinggy)는 이 머리글이 없으면 안내 화면을 대신 보내요 → 서버로 가는 요청에 늘 붙여요 */
+const PG = (u) => /^https:\/\/[^/]+\.pinggy(-free)?\.(link|io)(\/|$)/.test(String(u)), PH = 'X-Pinggy-No-Screen';
 let srv = null, stream = null, facing = 'environment', timer = null;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const card = (h, p, extra = '') => { app.innerHTML = `<div class="card"><h1>${h}</h1><p>${p}</p>${extra}</div>`; };
 
-async function findServer() {                       // ① QR에 PC가 쓰던 서버 주소가 있으면 그대로 ② 편집기와 같은 server.json (GitHub API → 같은 사이트)
-  if (/^https:\/\//.test(P.get('s') || '')) return { base: P.get('s'), key: P.get('k') || '' };
+async function findServer(fresh) {                       // ① QR에 PC가 쓰던 서버 주소가 있으면 그대로 ② 편집기와 같은 server.json (GitHub API → 같은 사이트)
+  if (!fresh && /^https:\/\//.test(P.get('s') || '')) return { base: P.get('s'), key: P.get('k') || '' };
   const urls = [], m = /^([\w-]+)\.github\.io$/i.exec(location.hostname), repo = location.pathname.split('/').filter(Boolean)[0];
   if (m && repo && !/\.html?$/i.test(repo)) urls.push(`https://api.github.com/repos/${m[1]}/${repo}/contents/server.json`);
   urls.push(new URL('server.json', location.href).href);
@@ -74,25 +76,27 @@ function record() {
     timer = setInterval(() => { const t = (performance.now() - t0) / 1000; hud.innerHTML = `${Math.max(0, REC_SEC - t).toFixed(0)}초 · 회전판 위에서 그대로 서 있어요<i><b style="width:${Math.min(100, (t / REC_SEC) * 100)}%"></b></i>`; const L = Math.ceil(REC_SEC - t); if (L < left) { left = L; if (L > 0 && L <= 5 && rec.state === 'recording') BEEP.warn(); } if (t >= REC_SEC && rec.state === 'recording') rec.stop(); }, 100);
   }, 1000);
 }
-function upload(blob) {
+function upload(blob, again) {
   card('영상을 보내는 중', `${(blob.size / 2 ** 20).toFixed(1)}MB · 잠시만 기다려 주세요`, '<div class="prog"><b id="up"></b></div><p id="upTxt">0%</p>');
   const q = Object.fromEntries(new URLSearchParams(P.get('q') || 'mode=both'));
-  const x = new XMLHttpRequest(); x.open('POST', api('/api/scan', q)); x.setRequestHeader('Content-Type', blob.type || 'video/webm');
+  const x = new XMLHttpRequest(); x.open('POST', api('/api/scan', q)); x.setRequestHeader('Content-Type', blob.type || 'video/webm'); if (PG(srv.base)) x.setRequestHeader(PH, '1');
+  /* 찍은 영상은 버리지 않아요: 서버 주소가 바뀌었으면 새 주소로 한 번 더 보내고, 그래도 안 되면 '다시 보내기' */
+  const retry = async (h, p) => { if (!again) { const s = await findServer(true); if (s && s.base !== srv.base) { srv = s; upload(blob, true); return; } } card(h, p, '<button id="resend">다시 보내기</button><p></p><button class="ghost" onclick="location.reload()">다시 찍기</button>'); $('#resend').onclick = () => upload(blob); };
   x.upload.onprogress = (e) => { if (!e.lengthComputable) return; const p = Math.round((e.loaded / e.total) * 100); $('#up').style.width = p + '%'; $('#upTxt').textContent = p + '%'; };
   x.onload = () => { let r = {}; try { r = JSON.parse(x.responseText); } catch { /* not json */ }
-    if (x.status !== 200 || !r.id) { card('영상을 보내지 못했어요', esc(r.error || '스캔 서버가 바쁘거나 꺼져 있어요. 안내 직원에게 알려 주세요.'), '<button onclick="location.reload()">다시 찍기</button>'); return; }
+    if (x.status !== 200 || !r.id) { const h = '영상을 보내지 못했어요', t = esc(r.error || '스캔 서버가 바쁘거나 꺼져 있어요. 안내 직원에게 알려 주세요.'); if (r.error) { card(h, t, '<button id="resend">다시 보내기</button><p></p><button class="ghost" onclick="location.reload()">다시 찍기</button>'); $('#resend').onclick = () => upload(blob); } else retry(h, t); return; }
     follow(r.id); };
-  x.onerror = () => card('스캔 서버에 연결할 수 없어요', '와이파이나 데이터 연결을 확인하고 다시 찍어 주세요.', '<button onclick="location.reload()">다시 찍기</button>');
+  x.onerror = () => retry('스캔 서버에 연결할 수 없어요', '와이파이나 데이터 연결을 확인하고 다시 보내 주세요. 찍은 영상은 그대로 있어요.');
   x.send(blob);
 }
-async function follow(id) {                         // 휴대폰에도 짧게 진행 상황을 보여 줘요. 결과(아바타 · 옷)는 PC 화면에서 열려요
-  let j = {}; try { const r = await fetch(api('/api/job/' + id), { cache: 'no-store' }); j = await r.json(); } catch { /* keep trying */ }
+async function follow(id, miss = 0) {                         // 휴대폰에도 짧게 진행 상황을 보여 줘요. 결과(아바타 · 옷)는 PC 화면에서 열려요
+  let j = {}; try { const r = await fetch(api('/api/job/' + id), { cache: 'no-store', headers: PG(srv.base) ? { [PH]: '1' } : {} }); j = await r.json(); miss = 0; } catch { if (++miss >= 4) { miss = 0; const s = await findServer(true); if (s) srv = s; } setTimeout(() => follow(id, miss), 3000); return; }
   const st = j.stages || [], k = j.stage || 0;
   const li = st.map((s, i) => `<li class="${j.state === 'done' || i < k ? 'past' : i === k ? 'on' : ''}">${esc(s)}</li>`).join('');
   if (j.state === 'done') { card('스캔이 끝났어요', 'PC 화면에서 내 아바타와 옷을 확인해 주세요. 이 창은 닫아도 돼요.', `<ol>${li}</ol>`); return; }
   if (j.state === 'failed') { card('스캔이 멈췄어요', esc(j.error || '다시 찍어 주세요.'), '<button onclick="location.reload()">다시 찍기</button>'); return; }
   card('스캔하는 중', '보통 몇 분 걸려요. 결과는 PC 화면에 나와요. 이 창은 닫아도 스캔은 계속돼요.', `<ol>${li}</ol>`);
-  setTimeout(() => follow(id), 3000);
+  setTimeout(() => follow(id, miss), 3000);
 }
 (async () => {
   card('준비하는 중', '스캔 서버를 찾고 있어요');
