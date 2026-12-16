@@ -12814,7 +12814,7 @@ function drawPantsPattern() {
   }
   const D = drawDraftPants(TL[0] ? TL : null, TH), { M } = D;
   if (ds > 0) rows.push(['밑단', `양쪽 다리 끝에서 ${S.pd.toFixed(1)}cm 잘라 냄`]);
-  if (bk) rows.push(['삼각팬티', '다리를 빨간 선(다리 라인)을 따라 잘라 냄']);
+  if (bk) rows.push(['숏팬츠 밑단', '다리를 빨간 선(다리 라인)을 따라 잘라 냄']);
   if (lower > 0.0005) rows.push(['허리선 내리기', `허리 밴드(맨 위 4.5cm)를 떼고 그 아래 천을 최대 ${(lower * 100).toFixed(1)}cm 잘라 낸 뒤 밴드를 다시 닮`]);
   if (raise > 0.0005) rows.push(['허리선 올리기', `원단을 늘릴 수는 없어서 밴드 아래에 최대 ${(raise * 100).toFixed(1)}cm 천을 덧대야 해요`]);
   const mm = Math.max(D.side, D.inseam);
@@ -13375,10 +13375,10 @@ function pantsApply() {
   { const l = L[0], lv = SK ? (q) => LEG[q] > 0 : (q) => LEG[q] === 1, idx = geo.index ? geo.index.array : tri, o0 = new THREE.Vector3(0, 0, 0), c0 = l.c.dot(l.a);   // 실제 둘레 (한쪽 다리 · 치마는 한 바퀴)
     const tT = c0 + l.t0 + (SK ? 0.18 : 0.05), tH = c0 + l.tmax - ds - 0.02, a0 = ringLen(P0, tri, o0, l.a, tT, lv), a1 = ringLen(A, idx, o0, l.a, tT, lv), b0 = ringLen(P0, tri, o0, l.a, tH, lv), b1 = ringLen(A, idx, o0, l.a, tH, lv);
     const f = (a, b) => (Math.abs(a - b) > 0.002 ? `${(a * 100).toFixed(1)} → ${(b * 100).toFixed(1)}` : (a * 100).toFixed(1)) + ' cm';
-    $m('#pgirth').textContent = bk ? '삼각팬티는 통 조절 안 함' : SK ? `엉덩이 아래 ${f(a0, a1)} · 밑단 ${f(b0, b1)}` : `허벅지 ${f(a0, a1)} · 밑단 ${f(b0, b1)} (한쪽)`; }
+    $m('#pgirth').textContent = bk ? '숏팬츠 밑단은 통 조절 안 함' : SK ? `엉덩이 아래 ${f(a0, a1)} · 밑단 ${f(b0, b1)}` : `허벅지 ${f(a0, a1)} · 밑단 ${f(b0, b1)} (한쪽)`; }
 
   briefLine.visible = bk && vis;
-  if (bk) { const [l1, l2] = briefRing(); $m('#pl0').textContent = `삼각팬티 · 다리 둘레 ${((l1 + l2) / 2 * 100).toFixed(1)}cm (한쪽 평균)`; return; }
+  if (bk) { const [l1, l2] = briefRing(); $m('#pl0').textContent = `숏팬츠 · 다리 둘레 ${((l1 + l2) / 2 * 100).toFixed(1)}cm (한쪽 평균)`; return; }
   $m('#pl0').textContent = ds > 0 ? `${len0.toFixed(1)} → ${(len0 - S.pd).toFixed(1)} cm` : `${len0.toFixed(1)} cm`;
 }
 
@@ -13762,8 +13762,8 @@ class MeshEngine {
       h += `<h2>자르기 <em>${T_} · 스캔한 3D ${SKT ? '치마' : '바지'}를 그대로 잘라요</em></h2>`;
       h += m.bk ? '' : slider('mxPd', SKT ? '치마 기장 줄이기' : '바지 밑단 줄이기 (양쪽)', 0, L.pd, 0.5, m.pd, 'cm', '');
       h += slider('mxWu', '허리선 높이', -12, 10, 0.5, m.wu, 'cm', '+ 하이웨이스트(천 덧댐) · − 로우라이즈(밴드를 옮겨 닮)') + slider('mxWb', '뒤 허리 높이 차', -5, 8, 0.5, m.wb, 'cm', '뒤가 앞보다 높으면 +');
-      if (!SKT) h += toggle('mxBk', '삼각팬티 라인으로 자르기', m.bk, '다리를 다리 라인 곡선을 따라 잘라요');
-      if (m.bk && !SKT) h += slider('mxBc', '가랑이 높이 (바닥에서)', 55, 67.5, 0.5, m.bc, 'cm', '') + slider('mxBg', '가랑이 폭 (한쪽)', 0, 8, 0.5, m.bg, 'cm', '') + slider('mxBh', '옆선 높이 (가랑이 위)', 0, 25, 0.5, m.bh, 'cm', '') + slider('mxBs', '라인 곡선', -5, 6, 0.5, m.bs, 'cm', '+ 위로 파임 · − 아래로 처짐') + slider('mxBb', '뒤 덮기 (뒤 옆선 낮추기)', 0, 15, 0.5, m.bb, 'cm', '');
+      if (!SKT) h += toggle('mxBk', '숏팬츠 밑단으로 자르기', m.bk, '다리를 다리 라인 곡선을 따라 잘라요');
+      if (m.bk && !SKT) h += slider('mxBc', '가랑이 높이 (바닥에서)', 55, 67.5, 0.5, m.bc, 'cm', '') + slider('mxBg', '가랑이 폭 (한쪽)', 0, 8, 0.5, m.bg, 'cm', '') + slider('mxBh', '옆선 높이 (가랑이 위)', 0, 25, 0.5, m.bh, 'cm', '') + slider('mxBs', '밑단 곡선', -5, 6, 0.5, m.bs, 'cm', '+ 위로 파임 · − 아래로 처짐') + slider('mxBb', '뒤 덮기 (뒤 옆선 낮추기)', 0, 15, 0.5, m.bb, 'cm', '');
     } else if (tab === 'fit') {
       const SKT = !!this.it.skirt;
       h += `<h2>줄이기·맞춤 <em>${T_} · ${SKT ? '옆선' : '옆선·안솔기'}을 더 박아 통을 줄여요</em></h2>`;
@@ -13819,7 +13819,7 @@ class MeshEngine {
       CH('mxNs', (v) => { m.ns = +v; commit('앞 목선 모양: ' + MX_NECK[+v][1]); });
       RS('mxWc', 'wc', '가슴 둘레 줄이기'); RS('mxWh', 'wh', '밑단 둘레 줄이기'); RS('mxWs', 'ws', '소매통 줄이기'); TG('mxTel', 'tel', '밑단 고무줄');
     } else {
-      RS('mxPd', 'pd', '바지 밑단 줄이기'); RS('mxWu', 'wu', '허리선 높이'); RS('mxWb', 'wb', '뒤 허리 높이 차'); TG('mxBk', 'bk', '삼각팬티 라인');
+      RS('mxPd', 'pd', '바지 밑단 줄이기'); RS('mxWu', 'wu', '허리선 높이'); RS('mxWb', 'wb', '뒤 허리 높이 차'); TG('mxBk', 'bk', '숏팬츠 밑단');
       RS('mxBc', 'bc', '가랑이 높이'); RS('mxBg', 'bg', '가랑이 폭'); RS('mxBh', 'bh', '옆선 높이'); RS('mxBs', 'bs', '라인 곡선'); RS('mxBb', 'bb', '뒤 덮기');
       RS('mxPt', 'pt', '허벅지 둘레 줄이기'); RS('mxPh', 'ph', '밑단 둘레 줄이기'); TG('mxPel', 'pel', '밑단 고무줄');
     }
@@ -13835,7 +13835,7 @@ class MeshEngine {
       if (m.wc > 0.4 || m.wh > 0.4 || (m.ws > 0.4 && !m.sless)) { st.push({ ph: '봉제', t: '옆선 더 박아 통 줄이기', d: `고친 패턴의 파란 점선을 따라 옆선${m.ws > 0.4 && !m.sless ? '·소매 밑선' : ''}을 안쪽으로 더 박고 남는 시접을 정리합니다. (가슴 ${round(m.wc)}cm · 밑단 ${round(m.wh)}cm${m.ws > 0.4 && !m.sless ? ` · 소매통 ${round(m.ws)}cm` : ''})`, tools: '재봉틀, 오버록', min: 45, lv: 2 }); pat.push('옆선 박음선'); }
       if (m.tel) st.push({ ph: '봉제', t: '밑단 고무줄 넣기', d: '밑단을 접어 고무줄 통로를 박고 고무줄을 통과시켜 이어 줍니다.', tools: '옷핀, 고무줄', min: 30, lv: 1 });
     } else {
-      if (m.bk) { st.push({ ph: '재단', t: '삼각팬티 라인으로 자르기', d: '고친 패턴의 빨간 다리 라인을 따라 자르고, 다리 둘레는 접어 박거나 고무 바인딩으로 마감합니다.', tools: '재단가위', min: 45, lv: 2 }); pat.push('다리 라인'); }
+      if (m.bk) { st.push({ ph: '재단', t: '숏팬츠 밑단으로 자르기', d: '고친 패턴의 빨간 다리 라인을 따라 자르고, 다리 둘레는 접어 박거나 고무 바인딩으로 마감합니다.', tools: '재단가위', min: 45, lv: 2 }); pat.push('다리 라인'); }
       else if (m.pd > 0.4) { st.push({ ph: '재단', t: `${this.it.skirt ? '치마' : '바지'} 기장 ${round(m.pd)}cm 줄이기`, d: `${this.it.skirt ? '' : '양쪽 다리 '}밑단에서 ${round(m.pd)}cm 위에 접단 3cm를 더한 선을 표시해 자르고, 접어 다린 뒤 공그르기합니다.`, tools: '재단가위, 초크, 다리미', min: 40, lv: 1 }); pat.push(`밑단 ${round(m.pd)}cm`); }
       if (m.wu < -0.4) { st.push({ ph: '재단', t: `허리선 ${round(-m.wu)}cm 내리기`, d: '허리 밴드를 떼고 그 아래 천을 내린 만큼 잘라 낸 뒤 밴드를 다시 답니다.', tools: '실뜯개, 재단가위', min: 60, lv: 3 }); pat.push('허리선'); }
       if (m.wu > 0.4) st.push({ ph: '봉제', t: `허리선 ${round(m.wu)}cm 올리기`, d: '원단을 늘릴 수 없어 밴드 아래에 같은 높이의 천을 덧대 이어 붙입니다.', tools: '재봉틀', min: 60, lv: 3 });
@@ -13921,8 +13921,8 @@ function meshInteract() {
     return [];
   }
   const HINT = { hem: '누른 자리가 새 밑단', sleeve: '누른 자리가 새 소매 끝 · 끝까지 끌면 민소매', neck: '위아래: 깊이 · 옆: 너비 · 더블클릭: 모양 바꾸기',
-    arm: { shoulder: '옆으로: 어깨 좁히기', under: '위아래: 겨드랑이 올리기', mid: '옆으로: 진동 파임' }, pants: '누른 자리가 새 밑단 · 끝까지 끌면 삼각팬티', girth: '옆으로: 통 (안쪽으로 끌면 줄이기)',
-    waist: { false: '위아래: 하이웨이스트 ↔ 로우라이즈', true: '위아래: 뒤 허리 높이' }, brief: { crotch: '위아래: 가랑이 높이 · 옆: 가랑이 폭', side: '위아래: 옆선 높이 (뒤는 뒤 덮기)', mid: '위아래: 라인 곡선' } };
+    arm: { shoulder: '옆으로: 어깨 좁히기', under: '위아래: 겨드랑이 올리기', mid: '옆으로: 진동 파임' }, pants: '누른 자리가 새 밑단 · 끝까지 끌면 숏팬츠', girth: '옆으로: 통 (안쪽으로 끌면 줄이기)',
+    waist: { false: '위아래: 하이웨이스트 ↔ 로우라이즈', true: '위아래: 뒤 허리 높이' }, brief: { crotch: '위아래: 가랑이 높이 · 옆: 가랑이 폭', side: '위아래: 옆선 높이 (뒤는 뒤 덮기)', mid: '위아래: 밑단 곡선' } };
   const hintOf = (k) => { const h = HINT[k.kind]; return typeof h === 'string' ? h : h[k.kind === 'waist' ? k.back : k.zone]; };
   const fmt = (id, v) => id === 'wu' ? (v > 0 ? `+${v.toFixed(1)}cm 하이웨이스트 쪽` : v < 0 ? `${v.toFixed(1)}cm 로우라이즈 쪽` : '원래 높이')
     : id === 'wb' ? (v > 0 ? `뒤가 ${v.toFixed(1)}cm 높게` : v < 0 ? `뒤가 ${(-v).toFixed(1)}cm 낮게` : '앞뒤 같은 높이')
@@ -13939,7 +13939,7 @@ function meshInteract() {
   function showTip(ev, k, vals, isLive, extra) {
     const r = host.getBoundingClientRect(), NS = ['라운드', '브이', '유', '스퀘어'];
     const rows = vals.map(([id, raw]) => { const v = clampSl(id, raw), R = rng(id), edge = v >= R[1] ? ' (최대)' : v <= R[0] ? ' (최소)' : ''; return `${MX_NAME[id]} · ${fmt(id, v)}${edge}`; });
-    const title = { girth: '통 (Alt + 끌기)', hem: '상의 밑단', sleeve: '소매', neck: `목선 (${NS[core.S.ns || 0]})`, arm: '민소매 암홀', pants: '바지 밑단', waist: '바지 허리', brief: '삼각팬티 라인' }[k.kind];
+    const title = { girth: '통 (Alt + 끌기)', hem: '상의 밑단', sleeve: '소매', neck: `목선 (${NS[core.S.ns || 0]})`, arm: '민소매 암홀', pants: '바지 밑단', waist: '바지 허리', brief: '숏팬츠 밑단' }[k.kind];
     tip.innerHTML = `<b>${title}</b>` + (isLive ? '' : `<br><span style="color:#6b7385">${hintOf(k)}</span>`) + (['hem', 'sleeve', 'pants'].includes(k.kind) || isLive ? '<br>' + rows.join('<br>') : '') + (extra ? `<br><span style="color:#6b7385">${extra}</span>` : '');
     tip.style.left = ev.clientX - r.left + 14 + 'px'; tip.style.top = ev.clientY - r.top + 14 + 'px'; tip.style.display = 'block';
   }
@@ -13950,7 +13950,7 @@ function meshInteract() {
     if (k.kind === 'pants' && !engOf(true).it.skirt && vals[0][1] > rng('pd')[1] + 1.5) { engOf(true).s.mx.bk = true; live(); return 'brief'; }
     live(); return null;
   }
-  const LABEL = { hem: '기장 줄이기 (끌어서)', sleeve: '소매 줄이기 (끌어서)', neck: '목선 (끌어서)', arm: '민소매 암홀 (끌어서)', pants: '바지 밑단 (끌어서)', waist: '바지 허리 (끌어서)', brief: '삼각팬티 라인 (끌어서)', girth: '통 줄이기 (Alt + 끌기)' };
+  const LABEL = { hem: '기장 줄이기 (끌어서)', sleeve: '소매 줄이기 (끌어서)', neck: '목선 (끌어서)', arm: '민소매 암홀 (끌어서)', pants: '바지 밑단 (끌어서)', waist: '바지 허리 (끌어서)', brief: '숏팬츠 밑단 (끌어서)', girth: '통 줄이기 (Alt + 끌기)' };
   let drag = null;
   function dragPoint(ev) {
     setNDC(ev); const n = camera.getWorldDirection(new THREE.Vector3()), w0 = MC.ROOT.localToWorld(drag.p0.clone()), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, w0), q = new THREE.Vector3();
@@ -13977,7 +13977,7 @@ function meshInteract() {
       let p; if (drag.p0) { p = dragPoint(ev); if (!p) return; } else { const h = pickAt(ev); if (!h || (drag.kind === 'pants') !== (h.obj === core.K.PICK.pants)) return; p = h.p; }
       const vals = valuesFor(drag, p), next = applyVals(drag, vals);
       if (next) { Object.assign(drag, next === 'arm' ? { kind: 'arm', zone: 'under', p0: p.clone(), base: { nw: sv('nw'), rs: sv('rs'), sc: sv('sc') } } : { kind: 'brief', zone: 'side', back: p.z < core.K.PP.zc, p0: p.clone(), base: Object.fromEntries(['bc', 'bg', 'bh', 'bs', 'bb'].map((id) => [id, sv(id)])) });
-        hideHover(); showTip(ev, drag, valuesFor(drag, p), true, next === 'arm' ? '민소매로 바꿨어요' : '삼각팬티 라인으로 바꿨어요'); return; }
+        hideHover(); showTip(ev, drag, valuesFor(drag, p), true, next === 'arm' ? '민소매로 바꿨어요' : '숏팬츠 밑단으로 바꿨어요'); return; }
       preview(drag, vals); showTip(ev, drag, vals, true); ev.stopImmediatePropagation(); return;
     }
     if (!isMine() || ev.buttons || ev.pointerType === 'touch' || ev.shiftKey) { hideHover(); return; }
