@@ -13468,7 +13468,7 @@ function apply() {
   const nkF = S.nf > 0 || S.nx > 0 || S.ns > 0, nkB = S.nb > 0 || S.nx > 0;   // 혜진 12-16: 뒤 목만 파면 앞 목선(스캔한 V넥)은 그대로 · 전: 앞도 둥글게 잘려서 뒤 목 조절이 앞에 나타났어요
   AU.uNK.value = nk ? 1 : 0;
   if (NECK) {
-    AU.uNW.value = NECK.w + S.nx / 100; AU.uNYP.value = NECK.yNP; AU.uNYF.value = nkF ? NECK.yF - S.nf / 100 : 1e3; AU.uNYB.value = nkB ? NECK.yB - S.nb / 100 : 1e3;   // 1e3 = 그쪽은 자르지 않아요 AU.uNZc.value = NECK.zc;
+    AU.uNW.value = NECK.w + S.nx / 100; AU.uNYP.value = NECK.yNP; AU.uNYF.value = nkF ? NECK.yF - S.nf / 100 : 1e3; AU.uNYB.value = nkB ? NECK.yB - S.nb / 100 : 1e3; AU.uNZc.value = NECK.zc;   // uNZc: 앞뒤 기준선 (빠지면 앞판 목 옆이 '뒤'로 처리돼 가슴에 구멍만 뚫려요) · 1e3 = 그쪽은 자르지 않아요
     const nl = nk ? neckRing(neckLine) : 0; neckLine.visible = !!nk;
     $m('#neck').textContent = nk ? `${(NECK.len * 100).toFixed(1)} → ${(nl * 100).toFixed(1)} cm` : `${(NECK.len * 100).toFixed(1)} cm`;
     $m('#nfv').textContent = S.nf.toFixed(1); $m('#nbv').textContent = S.nb.toFixed(1); $m('#nxv').textContent = S.nx.toFixed(1);
@@ -19021,7 +19021,7 @@ function renderScan() {
     const live = srv && !CFG.artifact && !stale;                 // 촬영은 스캔 서버로만 해요: 서버에 연결된 편집기에서만 카메라·영상 버튼이 나와요
     const srvBox = live ? '' : CFG.artifact
       ? `<div class="sc-colab"><b>지금은 이 화면에서 스캔할 수 없어요. 샘플로 체험해 보세요</b><details class="ops-note"><summary>운영자용</summary><p class="hint">촬영과 스캔은 Colab에서 연 편집기에서 해요. Colab 노트북의 <em>스캔 서버 켜기</em> 셀을 실행하면 편집기 링크와 QR이 나와요.</p></details></div>`
-      : `<p class="hint sc-off">지금은 이 화면에서 스캔할 수 없어요. 샘플로 체험해 보세요</p>${scSrvBoxHTML(stale)}`;
+      : `${SC.mode === 'body' ? '' : '<p class="hint sc-off">지금은 이 화면에서 스캔할 수 없어요. 샘플로 체험해 보세요</p>'}${scSrvBoxHTML(stale)}`;
     const body = SC.mode === 'body', pf = !body && SC.profile;
     const heightCtl = pf ? `<div class="sc-linked"><span>내 몸 아바타에 입혀요</span><b>키 ${pf.height}cm · 내 몸 스캔 ${escapeHTML(pf.updated || '')}</b><small>옷 치수는 이 몸 기준으로 재요. 옷장에 있는 옷 ${pf.garments}벌도 그대로 남아요.</small><input id="scHeight" type="hidden" value="${pf.height}"></div>`
       : `<div class="ctl"><label for="scHeight"><span>키 (cm) · 꼭 입력하세요</span></label><input id="scHeight" class="sc-hin" type="number" inputmode="decimal" min="120" max="220" step="0.5" value="${escapeHTML(o.height)}" placeholder="164">
