@@ -26917,6 +26917,11 @@ function renderWorn() {
   if (bot && !bot.isEmpty()) { const r = (bot.min.y - bb.min.y) / (bb.max.y - bb.min.y);   // 밑단 높이 ÷ 키
     const Hc = (bb.max.y - bb.min.y), up = Math.round(bot.min.y - bb.min.y), w = r < 0.07 ? 'full-length, reaching the ankles' : r < 0.14 ? 'cropped just above the ankles' : r < 0.22 ? 'cropped at mid-calf' : r < 0.31 ? 'cropped just below the knee' : r < 0.38 ? 'knee-length shorts' : 'short shorts ending at mid-thigh';
     desc = r < 0.07 ? 'The pants are ' + w : `The pants are ${w}: the hem sits about ${up} cm above the floor on a ${Math.round(Hc)} cm tall person, so the ${r < 0.14 ? 'ankles are' : r < 0.31 ? 'lower legs and ankles are' : 'knees, lower legs and ankles are'} bare and clearly visible below the hem. Do not lengthen the pants to the floor`; }
+  /* 1216: 치마로 바꾼 바지(또는 원래 치마)는 '바지'라고 쓰면 AI가 바지로 입혀요 → 치마로 설명 */
+  { const be = bot ? R.worn().slice(-1)[0] : null, sk = be && be.kind !== 'top' && ((be.s && be.s.mx && be.s.mx.sk) || (be.it && be.it.skirt));
+    if (sk && bot && !bot.isEmpty()) { const r = (bot.min.y - bb.min.y) / (bb.max.y - bb.min.y), Hc = bb.max.y - bb.min.y, up = Math.round(bot.min.y - bb.min.y), conv = be.s && be.s.mx && be.s.mx.sk;
+      const len = r < 0.12 ? 'ankle-length maxi' : r < 0.22 ? 'midi (mid-calf)' : r < 0.31 ? 'just-below-the-knee' : r < 0.38 ? 'knee-length' : 'mini (mid-thigh)';
+      desc = `The lower body garment is a ${len} A-line SKIRT, not pants and not shorts: one single tube of fabric around both legs with no separate leg openings${conv ? ', remade from the trousers in the reference image by opening the inseams and adding triangular fabric inserts at the front and back center' : ''}. The skirt hem sits about ${up} cm above the floor on a ${Math.round(Hc)} cm tall person, so both legs are bare below the hem. Keep the same fabric color and texture`; } }
   return { canvas: out, kind, title, desc };
 }
 const REGION = { top: 'the upper body garment', bottom: 'the lower body garment', dress: 'the outfit', outfit: 'the outfit' };
