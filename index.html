@@ -27961,10 +27961,17 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       const raw = new TextEncoder().encode(JSON.stringify(o)), b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
       let pk = ''; try { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(raw); w.close(); pk = 'z' + b64(new Uint8Array(await new Response(cs.readable).arrayBuffer())); } catch { pk = 'r' + b64(raw); }
       const base = /github\.io$/.test(location.hostname) ? new URL('p.html', location.href).href : PASS_PAGE;
+      /* 12-17: 여권 내용은 사진처럼 서버에 잠깐 두고 QR에는 짧은 주소만 (전: 내용을 QR에 다 넣어 너무 촘촘해서 폰 카메라가 못 읽었어요) */
+      try { const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: pk }), j = await r.json(), id = r.ok && (String(j.url || '').match(/\/s\/([\w-]{6,40})$/) || [])[1]; if (id) return base + '#s=' + id + '&p=' + encodeURIComponent(P.id); } catch { /* 안 되면 예전처럼 내용까지 */ }
       return base + '#w=' + pk;
     }
     /* 1216: 착용 사진을 설계서 여권의 '착용 사진' 칸에도 붙여요 */
     function wearToGuide(src) { const w = $('#guideBody .pp-wear'); if (!w || !src) return; w.classList.add('has'); w.innerHTML = `<img src="${src}" alt="AI로 입어 본 착용 사진"><b>착용 사진 · ${today()}</b>`; }
+    /* 12-17: QR을 누르면 크게 (폰으로 찍기 쉽게) */
+    document.addEventListener('click', (ev) => { const q = ev.target.closest && ev.target.closest('#tQr img,#tQr canvas,.pp-qr canvas,.cv-qr canvas'); if (!q) return; ev.stopPropagation();
+      const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;align-content:center;gap:18px;background:rgba(13,17,32,.86);cursor:zoom-out'; const im = new Image(); im.src = q.tagName === 'CANVAS' ? q.toDataURL() : q.src; im.alt = 'QR 코드'; im.style.cssText = 'width:min(76vh,86vw);height:auto;image-rendering:pixelated;background:#fff;padding:min(4vh,30px);box-sizing:border-box;border-radius:18px';
+      const t = document.createElement('b'); t.textContent = '폰 카메라로 찍어 보세요 · 아무 데나 누르면 닫혀요'; t.style.cssText = 'color:#fbf9f4;font-size:18px'; o.append(im, t); const end = () => { o.remove(); removeEventListener('keydown', k, true); }, k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); end(); } }; o.onclick = (e) => { e.stopPropagation(); end(); }; addEventListener('keydown', k, true); document.body.appendChild(o); }, true);
+    document.head.insertAdjacentHTML('beforeend', '<style>#tQr img,#tQr canvas,.pp-qr canvas,.cv-qr canvas{cursor:zoom-in}</style>');
     window.__passLink = passLink; window.__wearToGuide = wearToGuide;
     async function done(withPhoto) {
       $('#tNo').textContent = passNo(); set('done'); $('#tQr').innerHTML = '';
@@ -27976,7 +27983,7 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
         const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }), j = await r.json();
         if (!r.ok || !j.url) throw new Error(j.error || r.status);
         const photo = new URL(j.url, location.href).href, link = await passLink(photo);   // 1216: 사진만이 아니라 착용 사진을 붙인 여권 페이지로
-        const QR = (await import('https://esm.sh/qrcode@1.5.4')).default; const im = new Image(); im.src = await QR.toDataURL(link || photo, { margin: 1, width: 480, errorCorrectionLevel: link ? 'L' : 'M' }); im.alt = 'QR 코드'; $('#tQr').appendChild(im);
+        const QR = (await import('https://esm.sh/qrcode@1.5.4')).default; const im = new Image(); im.src = await QR.toDataURL(link || photo, { margin: 3, width: 600, errorCorrectionLevel: link && link.length > 300 ? 'L' : 'M' }); im.alt = 'QR 코드'; $('#tQr').appendChild(im);
         $('#tQrT').textContent = link ? '폰으로 찍으면 착용 사진이 붙은 여권이 열려요' : '폰으로 찍으면 착용샷이 열려요'; $('#tQrS').textContent = '1시간 뒤 사진이 지워져요';
         try { window.__decart && fetch('/api/ev', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ e: 'qr' }) }).catch(() => {}); } catch {}
       } catch (e) {

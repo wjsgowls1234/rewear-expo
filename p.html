@@ -131,7 +131,18 @@ ul.tips{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:15px}
   const nf = (n) => Math.round(+n || 0).toLocaleString('ko-KR');
   const toast = (t) => { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); };
   const fail = (msg) => { app.innerHTML = `<div class="err"><h1 style="font-size:19px;margin:0 0 8px">여권을 읽지 못했어요</h1><p>${esc(msg)}</p></div>`; };
-  const s = (location.hash.match(/[#&]w=([\w-]+)/) || [])[1], PUB = /[#&]pub=1/.test(location.hash);
+  // 12-17: 사진은 스캔 서버(무료 주소)에 있어요 → Pinggy 안내 화면을 건너뛰어 받고, 그사이 서버 주소가 바뀌었으면 지금 주소에서 다시 받아요
+  const PG = /^https:\/\/[\w.-]+\.pinggy(-free)?\.link\//, TMP = /^https:\/\/[\w.-]+\.(pinggy(-free)?\.link|trycloudflare\.com)\/s\//;
+  const grab = async (u) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch(u, { cache: 'no-store', signal: c.signal, headers: PG.test(u) ? { 'X-Pinggy-No-Screen': '1' } : {} }), b = r.ok ? await r.blob() : null; return b && /^image\//.test(b.type) ? URL.createObjectURL(b) : ''; } catch { return ''; } finally { clearTimeout(t); } };
+  let nowP = null; const nowBase = () => nowP || (nowP = (async () => { const m = /^([\w-]+)\.github\.io$/i.exec(location.hostname), rp = location.pathname.split('/').filter(Boolean)[0];
+    for (const [u, h] of [m && rp ? [`https://api.github.com/repos/${m[1]}/${rp}/contents/server.json`, { Accept: 'application/vnd.github.raw+json' }] : null, [new URL('server.json', location.href).href, {}]].filter(Boolean)) { try { const r = await fetch(u, { cache: 'no-store', headers: h }); if (r.ok) return new URL((await r.json()).server).origin; } catch { /* 다음 주소로 */ } } return ''; })());
+  const pic = async (u) => { if (!TMP.test(u)) return u; let b = await grab(u); if (!b) { const o = await nowBase(), x = new URL(u); if (o && o !== x.origin) b = await grab(o + x.pathname); } return b || u; };
+  // 12-17: 짧은 QR (#s=번호&p=여권 번호) → 여권 내용을 지금 서버에서 받아요 · 1시간이 지났으면 온라인 여권으로
+  const sid = (location.hash.match(/[#&]s=([\w-]{6,40})/) || [])[1], pid = decodeURIComponent((location.hash.match(/[#&]p=([\w%-]+)/) || [])[1] || ''); let got = '';
+  if (sid) { const o = await nowBase(); for (let k = 0; k < 2 && o && !got; k++) { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000), r = await fetch(`${o}/s/${sid}.jpg`, { cache: 'no-store', signal: c.signal, headers: PG.test(o + '/') ? { 'X-Pinggy-No-Screen': '1' } : {} }); clearTimeout(t); const x = r.ok ? (await r.text()).trim() : ''; if (/^[zr][\w-]{20,}$/.test(x)) got = x; else if (r.status === 404) break; } catch { /* 한 번 더 */ } }
+    if (!got && /^RW-[\w-]+$/.test(pid)) { try { const r = await fetch('https://firestore.googleapis.com/v1/projects/rewear-capstone/databases/(default)/documents/passports/' + encodeURIComponent(pid)); if (r.ok) { location.replace('https://rewear-capstone.web.app/p/' + encodeURIComponent(pid)); return; } } catch { /* 온라인 여권 없음 */ } }
+    if (!got) return fail('이 QR은 만든 뒤 1시간 동안만 열려요. 전시장에서 QR을 다시 받아 주세요.'); }
+  const s = got || (location.hash.match(/[#&]w=([\w-]+)/) || [])[1], PUB = /[#&]pub=1/.test(location.hash);
   if (!s) return fail('QR 주소가 중간에 잘린 것 같아요. 다시 찍어 주세요.');
   const b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   let P;
@@ -142,12 +153,6 @@ ul.tips{margin:10px 0 0;padding-left:20px;display:grid;gap:8px;font-size:15px}
   } catch (e) { return fail('이 휴대폰의 브라우저가 여권을 풀지 못했어요. 다른 브라우저로 열어 보세요.'); }
   if (!P || !P.id) return fail('여권 번호가 없어요.');
   const url = (u) => (/^https?:\/\//.test(u || '') ? u : '');
-  // 12-17: 사진은 스캔 서버(무료 주소)에 있어요 → Pinggy 안내 화면을 건너뛰어 받고, 그사이 서버 주소가 바뀌었으면 지금 주소에서 다시 받아요
-  const PG = /^https:\/\/[\w.-]+\.pinggy(-free)?\.link\//, TMP = /^https:\/\/[\w.-]+\.(pinggy(-free)?\.link|trycloudflare\.com)\/s\//;
-  const grab = async (u) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch(u, { cache: 'no-store', signal: c.signal, headers: PG.test(u) ? { 'X-Pinggy-No-Screen': '1' } : {} }), b = r.ok ? await r.blob() : null; return b && /^image\//.test(b.type) ? URL.createObjectURL(b) : ''; } catch { return ''; } finally { clearTimeout(t); } };
-  let nowP = null; const nowBase = () => nowP || (nowP = (async () => { const m = /^([\w-]+)\.github\.io$/i.exec(location.hostname), rp = location.pathname.split('/').filter(Boolean)[0];
-    for (const [u, h] of [m && rp ? [`https://api.github.com/repos/${m[1]}/${rp}/contents/server.json`, { Accept: 'application/vnd.github.raw+json' }] : null, [new URL('server.json', location.href).href, {}]].filter(Boolean)) { try { const r = await fetch(u, { cache: 'no-store', headers: h }); if (r.ok) return new URL((await r.json()).server).origin; } catch { /* 다음 주소로 */ } } return ''; })());
-  const pic = async (u) => { if (!TMP.test(u)) return u; let b = await grab(u); if (!b) { const o = await nowBase(), x = new URL(u); if (o && o !== x.origin) b = await grab(o + x.pathname); } return b || u; };
   const items = P.it && P.it.length ? P.it : String(P.n || '').split(' + ').filter(Boolean).map((x) => [x, '']);
   const nIt = Math.max(1, items.length), a = P.a || [0, 0, 0], tot = Math.max(a[0] + a[1] + a[2], 1), pc = (x) => (100 * x / tot).toFixed(1) + '%', I = P.i;
   const STG = ['설계안', '설계 확정', '만드는 중', '완성'], on = Math.max(0, STG.indexOf(P.s || '설계안'));
