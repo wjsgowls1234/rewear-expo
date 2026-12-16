@@ -2538,7 +2538,10 @@ html.flow-on body:not(.welcoming) #fPrev{min-height:40px;border-radius:10px}
 .dc-svg{transition:opacity .3s}
 .dc-hr{display:inline-flex;align-items:center;gap:8px}
 .dc-replay{min-height:30px;padding:0 12px;font-size:12.5px}
-#flowBody .dc-item>.fl-rowh{margin-bottom:14px}   /* 1216: 다시 보기 버튼이 아래 시뮬 칸에 붙어 보였어요 */
+#flowBody .dc-item>.fl-rowh{margin-bottom:14px}
+#panel .optgrid img[src^="data:image/gif"]{background:linear-gradient(100deg,#e3e8ef 30%,#eef2f7 50%,#e3e8ef 70%) 0 0/300% 100%;animation:rwThumbWait 1.2s linear infinite}   /* 1216: 그림을 만드는 동안 */
+@keyframes rwThumbWait{to{background-position:-150% 0}}
+@media (prefers-reduced-motion:reduce){#panel .optgrid img[src^="data:image/gif"]{animation:none}}   /* 1216: 다시 보기 버튼이 아래 시뮬 칸에 붙어 보였어요 */
 .dc-row.on{background:rgba(196,134,31,.1);border-radius:8px}
 .dc-row.on b::after{content:" · 뜯는 중";color:var(--stitch,#c4861f);font-weight:600;font-size:12px}
 
@@ -16121,7 +16124,7 @@ function fxFrame(dt) {
 
 // ---------------- sketchbook panel ----------------
 let SKCAT = {};
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';   // 1216: 전 값은 깨진 그림 아이콘으로 보였어요
 const thumbCache = new Map();
 const THUMB_FOCUS = {             // per-part camera for sketchbook thumbnails: [azimuth°, distance, target height, sideways shift]
   neck: () => [8, 78, NECK_H - 9], sleeve: () => [12, 80, AY - 2, ARM[1].o.x + 4], body: () => [14, 140, (AY + WAIST_H) / 2],
@@ -16143,6 +16146,24 @@ function fillThumbs(e, cat) {
   need.forEach((o, i) => thumbCache.set(thumbKey(e, cat, o), urls[i]));
   cat.opts.forEach((o) => { const img = document.querySelector(`img[data-opt="${o.k}"]`); if (img && thumbCache.has(thumbKey(e, cat, o))) img.src = thumbCache.get(thumbKey(e, cat, o)); });
 }
+// 1216: 부위 탭(기장·핏·허리…)을 누르면 그제야 그림을 만들어 몇 초 비어 있었어요 → 지금 탭을 다 그린 뒤, 쉬는 틈에 다른 탭 그림도 한 장씩 미리 만들어 둬요
+const THQ = { tok: 0 };
+function prefetchThumbs(e) {
+  const tok = ++THQ.tok; let cats = []; try { cats = catsFor(e); } catch { return; }
+  const jobs = []; for (const cat of cats) for (const o of cat.opts) jobs.push([cat, o]);
+  const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 600 }) : (f) => setTimeout(f, 120);
+  const step = () => {
+    if (tok !== THQ.tok || TAB !== 'shape' || EDIT !== e || SIM.on || document.hidden) return;
+    while (jobs.length) {
+      const [cat, o] = jobs.shift(), k = thumbKey(e, cat, o); if (thumbCache.has(k)) continue;
+      try { const st = clone(S); o.f(st.items[e.id]); thumbCache.set(k, renderStates([st], e.kind, cat.key)[0]); } catch { /* 이 그림은 건너뛰어요 */ }
+      if (SKCAT[e.id] === cat.key) { const img = document.querySelector(`#panel img[data-opt="${o.k}"]`); if (img) img.src = thumbCache.get(k); }
+      break;
+    }
+    if (jobs.length) idle(step);
+  };
+  idle(step);
+}
 function meters() {
   const G = worn().map((e) => e.guide()); rebuildAll();
   const st = G.flatMap((g) => g.st), add = G.flatMap((g) => g.mat).reduce((a, p) => a + p.area, 0), kept = G.reduce((a, g) => a + g.kept, 0);
@@ -16154,7 +16175,8 @@ function sketchPanel() {
   const parts = cat.parts.filter((k) => partOn(e, k));
   // 혜진 10-24 댓글: '방향'(스케치북) 탭은 무엇을·어떤 느낌으로 바꿀지 정하는 곳, '다듬기' 탭은 부위 카드·장식으로 직접 고치는 곳으로 나눠요
   const shape = TAB === 'shape';
-  let h = shape ? `<h2>모양·장식 <em>${e.it.title} · 부위 카드를 누르거나 3D로 끌어다 놓으세요</em></h2>` : `<h2>방향 정하기 <em>${e.it.title} · 무엇을, 어떤 느낌으로 바꿀지 정해요</em></h2>`;
+  const shapeH = `<h2>모양·장식 <em>${e.it.title} · 부위 카드를 누르거나 3D로 끌어다 놓으세요</em></h2>`;   // 1216: 순서 = 상의·하의 → 부위 바꾸기 → 모양·장식 → 장식 서랍
+  let h = shape ? '' : `<h2>방향 정하기 <em>${e.it.title} · 무엇을, 어떤 느낌으로 바꿀지 정해요</em></h2>`;
   let goalPicked = false; try { goalPicked = !!(FL.goalOn || FL.goalChosen); } catch { /* 흐름 상태가 아직 없음 */ }   // 혜진 10-24 댓글: '고른 느낌'은 분위기를 고른 뒤에만
   // 혜진 10-24: 예전 규칙 점수(느낌 일치 %·스타일 막대)는 AI 추천과 기준이 달라 뺐어요. 대신 지금 마네킹에 입힌 안(채팅·분위기)을 보여 줘요
   let look = null; try { look = FL.look && FL.look.hi === HI ? FL.look : null; } catch { /* 흐름 상태가 아직 없음 */ }
@@ -16168,6 +16190,7 @@ function sketchPanel() {
     return `<button class="opt ${on ? 'on' : ''} ${dis ? 'dis' : ''}" data-opt="${o.k}"><img data-opt="${o.k}" src="${thumbCache.get(thumbKey(e, cat, o)) || BLANK}" alt="" draggable="false"><b>${o.n}</b><small>${tags || '원래 모습'}</small></button>`; }).join('')}</div>`;
   // '이 부위 원단'은 '물들이기' 탭과 겹쳐서 뺐어요 (혜진 10-24)
   // 혜진 10-24: 자주 쓰는 '부위 바꾸기' 카드를 위로, 장식 서랍은 그 아래로
+  h += shapeH;
   h += `<div class="ctl"><label><span>장식 서랍</span><small>끌어서 옷 위에 놓기</small></label>${decoTrayHtml()}</div>`;
   if (SEL && SEL.pk && (SEL.eng.s.pockets || [])[SEL.i]) {   // 1026: 포켓도 모양·장식 탭에서 고르고 크기를 바꾸고 떼요
     const pk = SEL.eng.s.pockets[SEL.i];
@@ -16207,7 +16230,7 @@ function bindSketch(ctx) {
     document.querySelectorAll('[data-dc]').forEach((b) => b.addEventListener('click', () => { cur().c = b.dataset.dc; commit(`${DECO[cur().type].n} 색 바꾸기`); }));
     T('decoDel', () => { SEL.eng.s.decos.splice(SEL.i, 1); SEL = null; commit('장식 떼기'); });
   }
-  setTimeout(() => { if (TAB === 'shape') fillThumbs(e, cat); }, 30);
+  setTimeout(() => { if (TAB === 'shape') { fillThumbs(e, cat); prefetchThumbs(e); } }, 30);
 }
 function applyOpt(e, cat, o) { if (o.ok && !o.ok(e.s)) { toast('프릴 단을 둘 다 떼면 요크만 남아요'); return; } o.f(e.s); commit(`[모양·장식] ${cat.name}: ${o.n}`); }
 
