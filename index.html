@@ -13535,7 +13535,7 @@ return {
   get G() { return G; }, get PANTS() { return PANTS; }, get NECK() { return NECK; }, get ARM() { return ARM; }, get PP() { return PP; },
   get lim() { return { maxD, maxSCut, pdMax: PP ? PP.max : 0 }; },
   get top() { return G ? { y0, ytop, cx, cz, side, SL } : null; },
-  get K() { return { PICK, LAB, ARM, AU, BU, NECK, PP, SL, y0, cx, cz, PANTS_CROTCH, setRing, pRing, armXb, endT, dsFrom }; },   /* 12-11: 편집기에서 직접 끌어 고치기용 */
+  get K() { return { PICK, LAB, ARM, AU, BU, NECK, PP, SL, y0, cx, cz, PANTS_CROTCH, setRing, pRing, armXb, endT, dsFrom, neckF }; },   /* 12-11: 편집기에서 직접 끌어 고치기용 */
   lines: () => [neckLine, briefLine, ...ringsOld, ...ringsNew, ...pRingsOld, ...pRingsNew],
   loadPat: (k, j) => loadPat(k, j), hasPat: (k) => !!PATS[k] || !!(k === 'cloth' && DRAFT.top && DRAFT.top.g),
   get draftG() { return DRAFT.top ? DRAFT.top.g : null; },
@@ -14484,7 +14484,7 @@ function onTap() {
   const hit = ray.intersectObjects(objs, false)[0]; if (!hit) { toast('옷 위를 탭하세요'); return; }
   const eng = hit.object.userData.eng, kind = eng.hitKind(hit);
   if (eng !== EDIT) { EDIT = eng; renderSwitch(); }
-  if (MODE === 'pocket') { if (eng.kind !== 'top' || (kind !== 'body' && kind !== 'panel')) { toast('포켓은 상의 몸판에만 붙일 수 있어요'); return; } commit(eng.addPocket(hit.point)); return; }
+  if (MODE === 'pocket') { if (eng.kind !== 'top' || eng.it.mesh || (kind !== 'body' && kind !== 'panel')) { toast('이 옷에는 장식 서랍의 포켓을 끌어다 붙여 주세요'); return; } commit(eng.addPocket(hit.point)); return; }
   if (MODE === 'paint') { const why = dyeCheck(eng, kind, PAINT.c, PAINT.p); if (why) { toast(why); return; } eng.s.fab[kind] = { c: PAINT.c, p: PAINT.p, ...patTuneOf(PAINT.p), ...(PAINT.m ? { m: PAINT.m } : eng.s.fab[kind] && eng.s.fab[kind].m ? { m: eng.s.fab[kind].m } : {}) }; eng.applyFabrics(); commit(`${eng.names[kind]} 원단: ${patName(PAINT.p)} ${colorName(PAINT.c)}`); return; }
   if (MODE === 'erase') { const l = eng.erase(kind, hit); if (l) commit(l); else if (l === null) toast('이 부분은 떼어낼 수 없어요. 자르기에서 길이를 조절하세요'); }
 }
@@ -15236,7 +15236,7 @@ const DECO = {
   fringe: {"n": "프린지", "v": [0, 0, 1, 2], "c": "#9fb39f", "cat": "트림", "fixed": false, "size": 10},
   rickrack: {"n": "리크랙", "v": [0, 1, 0, 1], "c": "#e0ad6c", "cat": "트림", "fixed": false, "size": 10},
   patch: {"n": "덧댐 패치", "v": [1, 0, 0, 1], "c": "#5b7aa6", "cat": "포켓", "fixed": false, "size": 9},
-  pocket: {"n": "포켓", "v": [2, 0, 0, 1], "c": "#5b7aa6", "cat": "포켓", "fixed": false},
+  pocket: {"n": "포켓", "v": [2, 0, 0, 1], "c": "#5b7aa6", "cat": "포켓", "fixed": false, "size": 12},
   gingham: {"n": "체크 패치", "v": [1, 1, 0, 0], "c": "#b5503f", "cat": "포켓", "fixed": false, "size": 9},
   initial: {"n": "이니셜 자수", "v": [1, 0, 1, 0], "c": "#c4861f", "cat": "패치", "fixed": false, "size": 6, "hide": true},   // 1216: 서랍에서는 뺐어요 (전에 붙인 디자인은 그대로 열려요)
   brooch: {"n": "브로치", "v": [0, 1, 2, 0], "c": "#5b7aa6", "cat": "부자재", "fixed": false, "size": 5},
@@ -15372,6 +15372,38 @@ function decoSurf(e, d, size) {                           // 1026: 실제 3D 옷
     const q = p.clone().addScaledVector(u, a * r).addScaledVector(v, b * r), h = cast(q.addScaledVector(n, 12), n.clone().negate(), true); if (h) lift = Math.max(lift, 12 - h.distance); }
   return { p: p.addScaledVector(n, Math.min(lift, 6)), n };
 }
+// 12-17: 스캔한 3D 옷에는 장식을 판째로 띄우지 않고 천 겉면에 그대로 눌러 붙여요.
+//   전에는 울퉁불퉁한 면 하나의 기울기로 네모판을 세우고, 모서리가 옷에 닿으면 최대 6cm까지 판 전체를 띄웠어요 (큰 장식·굴곡진 곳일수록 멀리 떴어요). 민소매로 잘라 안 보이는 소매에 걸려 뜨기도 했어요.
+function decoHug(e, d) {
+  const meshes = []; e.group.traverse((o) => o.isMesh && o.visible && o.userData.eng && o.geometry.attributes.position && o.geometry.attributes.position.count > 200 && meshes.push(o)); if (!meshes.length) return null;
+  rig.updateMatrixWorld(true); const inv = rig.matrixWorld.clone().invert(), K = e.core && e.core.K, AU = K && K.AU, top = e.kind === 'top';
+  const gone = (R, i) => { if (!top || !AU || !R) return false; const x = R[3 * i], y = R[3 * i + 1], z = R[3 * i + 2]; if (AU.uSL.value > 0.5 && Math.abs(x - K.cx) > K.armXb(y)) return true; if (AU.uNK.value > 0.5) { const f = K.neckF([x, y, z]); if (f !== null && f > 0) return true; } return false; };
+  const c = d.leg ? legAx(d.leg, d.y) : null, dir = new THREE.Vector3(Math.sin(d.th), 0, Math.cos(d.th)), A = c ? new THREE.Vector3(c.cx, d.y, c.cz) : new THREE.Vector3(0, d.y, czAt(d.y)), up0 = new THREE.Vector3(0, 1, 0);
+  const V = meshes.map((m) => { const P = m.geometry.attributes.position, ref = m.geometry.attributes.aRef, M = inv.clone().multiply(m.matrixWorld), q = new THREE.Vector3(), X = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { q.fromBufferAttribute(P, i).applyMatrix4(M); X[3 * i] = q.x; X[3 * i + 1] = q.y; X[3 * i + 2] = q.z; } return { X, I: m.geometry.index ? m.geometry.index.array : null, n: m.geometry.index ? m.geometry.index.count : P.count, ref: ref ? ref.array : null }; });
+  const N = 16, G = N + 1, half = d.size / 2;
+  const scan = (o, n, r, lo, hi) => { const u = up0.clone().cross(n).normalize(), v = n.clone().cross(u).normalize(), H = new Float32Array(G * G).fill(-1e3), st = (2 * r) / N;   // 판 앞에서 본 천의 높이 지도 (겉면 = 가장 바깥)
+    for (const m of V) { const X = m.X, loc = (i) => { const x = X[3 * i] - o.x, y = X[3 * i + 1] - o.y, z = X[3 * i + 2] - o.z; return [x * u.x + y * u.y + z * u.z, x * v.x + y * v.y + z * v.z, x * n.x + y * n.y + z * n.z]; };
+      for (let t = 0; t < m.n; t += 3) { const ia = m.I ? m.I[t] : t, ib = m.I ? m.I[t + 1] : t + 1, ic = m.I ? m.I[t + 2] : t + 2; if (Math.abs(X[3 * ia + 1] - o.y) > r * 1.5 + 6) continue;
+        const a = loc(ia), b = loc(ib), q = loc(ic), x0 = Math.min(a[0], b[0], q[0]), x1 = Math.max(a[0], b[0], q[0]), y0 = Math.min(a[1], b[1], q[1]), y1 = Math.max(a[1], b[1], q[1]);
+        if (x1 < -r || x0 > r || y1 < -r || y0 > r) continue; const zc = (a[2] + b[2] + q[2]) / 3; if (zc < lo || zc > hi) continue; if (gone(m.ref, ia) && gone(m.ref, ib) && gone(m.ref, ic)) continue;
+        const D = (b[1] - q[1]) * (a[0] - q[0]) + (q[0] - b[0]) * (a[1] - q[1]); if (Math.abs(D) < 1e-9) continue;
+        for (let j = Math.max(0, Math.ceil((y0 + r) / st - 1e-6)); j <= Math.min(N, Math.floor((y1 + r) / st + 1e-6)); j++) for (let i = Math.max(0, Math.ceil((x0 + r) / st - 1e-6)); i <= Math.min(N, Math.floor((x1 + r) / st + 1e-6)); i++) {
+          const x = i * st - r, y = j * st - r, w0 = ((b[1] - q[1]) * (x - q[0]) + (q[0] - b[0]) * (y - q[1])) / D, w1 = ((q[1] - a[1]) * (x - q[0]) + (a[0] - q[0]) * (y - q[1])) / D, w2 = 1 - w0 - w1; if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+          const z = w0 * a[2] + w1 * b[2] + w2 * q[2]; if (z > H[j * G + i]) H[j * G + i] = z; } } }
+    return { H, u, v, st }; };
+  // 1) 축에서 바깥으로 본 첫 자리 → 2) 그 둘레 천의 평균 기울기 → 3) 그 판 위의 높이 지도로 붙이기
+  const s0 = scan(A, dir, Math.max(1.2, half * 0.3), c ? 1 : 2, c ? 22 : 45), mid = [...s0.H].filter((z) => z > -900).sort((a, b) => a - b); if (!mid.length) return null;
+  const o = A.clone().addScaledVector(dir, mid[mid.length >> 1]), s1 = scan(o, dir, half, -half - 4, half * 0.6 + 2); let n0 = 0, sx = 0, sy = 0, sz = 0, xx = 0, yy = 0, xy = 0, xz = 0, yz = 0;
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const z = s1.H[j * G + i]; if (z < -900 || Math.abs(z) > half + 2) continue; const x = i * s1.st - half, y = j * s1.st - half; n0++; sx += x; sy += y; sz += z; xx += x * x; yy += y * y; xy += x * y; xz += x * z; yz += y * z; }
+  const n = dir.clone(); if (n0 > 12) { const mx = sx / n0, my = sy / n0, mz = sz / n0, a = xx / n0 - mx * mx, b = yy / n0 - my * my, k = xy / n0 - mx * my, p = xz / n0 - mx * mz, q = yz / n0 - my * mz, D = a * b - k * k; if (D > 1e-6) { const gx = Math.max(-0.9, Math.min(0.9, (p * b - q * k) / D)), gy = Math.max(-0.9, Math.min(0.9, (q * a - p * k) / D)); n.addScaledVector(s1.u, -gx).addScaledVector(s1.v, -gy).normalize(); } }
+  const s2 = scan(o, n, half, -half - 3, half * 0.6 + 1.5), H = s2.H, ok = [...H].filter((z) => z > -900).sort((a, b) => a - b); if (ok.length < 8) return null; const med = ok[ok.length >> 1], cap = Math.max(1, half * 0.7);
+  for (let i = 0; i < H.length; i++) if (H[i] > -900 && Math.abs(H[i] - med) > cap) H[i] = H[i] > med ? med + cap : med - cap;
+  for (let k = 0; k < G && H.some((z) => z < -900); k++) { const C = H.slice(); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { if (C[j * G + i] > -900) continue; let w = 0, t = 0; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + x, b = j + y; if (a >= 0 && b >= 0 && a < G && b < G && C[b * G + a] > -900) { t += C[b * G + a]; w++; } } if (w) H[j * G + i] = t / w; } }
+  const S0 = H.slice(); for (let k = 0; k < 2; k++) { const C = H.slice(); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { let w = 2, t = 2 * C[j * G + i]; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + x, b = j + y; if (a >= 0 && b >= 0 && a < G && b < G) { t += C[b * G + a]; w++; } } H[j * G + i] = t / w; } }
+  let under = 0; for (let i = 0; i < H.length; i++) under = Math.max(under, Math.min(0.5, S0[i] - H[i]));   // 주름을 고르게 편 만큼만 (최대 0.5cm) 올려 천 속에 묻히지 않게
+  const at = (x, y) => { const a = Math.max(0, Math.min(N - 1e-4, (x + half) / s2.st)), b = Math.max(0, Math.min(N - 1e-4, (y + half) / s2.st)), i = Math.floor(a), j = Math.floor(b), fx = a - i, fy = b - j; return (H[j * G + i] * (1 - fx) + H[j * G + i + 1] * fx) * (1 - fy) + (H[(j + 1) * G + i] * (1 - fx) + H[(j + 1) * G + i + 1] * fx) * fy; };
+  return { o, n, u: s2.u, v: s2.v, at, lift: under * 0.6 };
+}
 function buildDecos() {
   clearGroup(decoG);
   for (const e of worn()) (e.s.decos || []).forEach((d, i) => {
@@ -15383,6 +15415,15 @@ function buildDecos() {
       const per = ringPerim(rows[1].pts), m = new THREE.Mesh(tubeGeo(rows, per / (3 * (lw / 3.2))), new THREE.MeshStandardMaterial({ map: decoTex('lace', d.c), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }));
       if (sel) m.material.emissive = new THREE.Color(0x335533);
       decoG.add(tag(m, e, 'deco', { deco: true, index: i })); return;
+    }
+    const HG = e.it.mesh ? (() => { try { return decoHug(e, d); } catch (er) { console.warn('장식 붙이기', er); return null; } })() : null;
+    if (HG) {
+      const gap = (d.type === 'button' ? 0.3 : 0.18) + HG.lift, geo = new THREE.PlaneGeometry(d.size, d.size, 16, 16), P = geo.attributes.position, a = ((d.rot || 0) * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a), q = new THREE.Vector3();
+      for (let k = 0; k < P.count; k++) { const x0 = P.getX(k), y0 = P.getY(k), x = x0 * ca - y0 * sa, y = x0 * sa + y0 * ca; q.copy(HG.o).addScaledVector(HG.u, x).addScaledVector(HG.v, y).addScaledVector(HG.n, HG.at(x, y) + gap); P.setXYZ(k, q.x, q.y, q.z); } geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: decoTex(d.type, d.c), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+      decoG.add(tag(m, e, 'deco', { deco: true, index: i }));
+      if (sel) { const rg = new THREE.Mesh(new THREE.RingGeometry(d.size * 0.62, d.size * 0.7, 40), new THREE.MeshBasicMaterial({ color: 0x6a4fa3, depthTest: false, transparent: true })); rg.renderOrder = 990; rg.position.copy(HG.o.clone().addScaledVector(HG.n, HG.at(0, 0) + gap + 0.2)); rg.lookAt(rg.position.clone().add(HG.n)); decoG.add(rg); }
+      return;
     }
     const SF = decoSurf(e, d, d.size), gap = d.type === 'button' ? 0.35 : 0.25; if (!SF && d.leg) return;
     const p = SF ? SF.p.addScaledVector(SF.n, gap) : torsoPt(d.th, d.y, surfR(d.th, d.y) + gap), n = SF ? SF.n : new THREE.Vector3(Math.sin(d.th), 0, Math.cos(d.th));
@@ -15415,6 +15456,7 @@ function decoGuide(e) {
     if (t === 'tassel') { st.push({ ph: '장식', t: `태슬 ${n}개 달기`, d: `태슬 고리를 옷 안쪽까지 넣고 손바느질로 4~5땀 단단히 고정합니다 (${list.map(where).join(', ')}).`, tools: '바늘, 실', min: 8 * n, lv: 1 }); mat.push({ name: '태슬', size: `길이 ${Math.round(list[0].size)}cm`, n, area: 0, fab: '부자재' }); }
     if (t === 'brooch') { st.push({ ph: '장식', t: `브로치 ${n}개 꽂기`, d: `안쪽에 작은 덧천을 대고 겉에서 브로치 핀을 꽂아 잠급니다. 빨래할 때는 빼 둡니다 (${list.map(where).join(', ')}).`, tools: '없음', min: 2 * n, lv: 1 }); mat.push({ name: '브로치', size: `지름 ${Math.round(list[0].size)}cm 안팎`, n, area: 0, fab: '부자재' }); }
     if (t === 'toggle') { st.push({ ph: '장식', t: `떡볶이 단추 ${n}쌍 달기`, d: `끈 고리 두 개를 마주 보게 놓고, 한쪽 고리에 나무 토글을 꿴 뒤 고리 끝을 옷 안쪽까지 넣어 박음질로 단단히 고정합니다 (${list.map(where).join(', ')}).`, tools: '재봉틀, 바늘, 실', min: 15 * n, lv: 2 }); mat.push({ name: '떡볶이 단추 (토글 + 끈 고리)', size: `토글 길이 ${Math.round(list[0].size)}cm`, n, area: 0, fab: '부자재' }); }
+    if (t === 'pocket') { const sz = Math.round(list[0].size + 2); st.push({ ph: '부착', t: `패치 포켓 ${n}개 달기`, d: `주머니 천의 윗단을 3cm 접어 박고 나머지 시접을 다려 접은 뒤, 옷에 핀으로 고정해 옆과 아래를 상침합니다. 입구 양 끝은 되박음질합니다 (${list.map(where).join(', ')}).`, tools: '재봉틀, 다리미', min: 25 * n, lv: 2 }); mat.push({ name: '포켓 천', size: `${sz} × ${sz + 3}cm`, n, area: sz * (sz + 3) * n, fab: fabLabel({ c: list[0].c || DECO[t].c, p: 'denim' }) }); }
     if (t === 'flappocket') { const sz = Math.round(list[0].size + 2); st.push({ ph: '부착', t: `플랩 포켓 ${n}개 달기`, d: `주머니 천은 윗단을 3cm 접어 박고 나머지 시접을 다려 접어 상침으로 답니다. 뚜껑(플랩)은 두 장을 겉끼리 박아 뒤집은 뒤 주머니 입구 1cm 위에 박고, 단추와 단춧구멍을 냅니다 (${list.map(where).join(', ')}).`, tools: '재봉틀, 다리미, 단추', min: 35 * n, lv: 2 }); mat.push({ name: '플랩 포켓 천', size: `${sz} × ${sz + 5}cm (뚜껑 포함)`, n, area: sz * (sz + 5) * n, fab: fabLabel({ c: list[0].c || DECO[t].c, p: 'solid' }) }); mat.push({ name: '단추', size: '지름 1.5cm', n, area: 0, fab: '부자재' }); }
     if (t === 'pin') { st.push({ ph: '장식', t: `안전핀 장식 ${n}개 꽂기`, d: `안쪽에 덧천을 대고 겉에서 핀을 꽂아 잠급니다. 빨래할 때는 빼 둡니다 (${list.map(where).join(', ')}).`, tools: '없음', min: 2 * n, lv: 1 }); mat.push({ name: '안전핀', size: `${Math.round(list[0].size)}cm`, n, area: 0, fab: '부자재' }); }
     if (['pompom', 'fringe', 'rickrack'].includes(t)) { const L = Math.round(list[0].size + 2); st.push({ ph: '장식', t: `${DECO[t].n} ${n}조각 달기`, d: `트림 양 끝을 1cm씩 안으로 접고, 테이프 가운데를 따라 직선으로 박습니다 (${list.map(where).join(', ')}).`, tools: '재봉틀, 핀', min: 10 * n, lv: 1 }); mat.push({ name: DECO[t].n, size: `${L}cm`, n, area: 0, fab: '부자재' }); }
@@ -15422,7 +15464,7 @@ function decoGuide(e) {
   }
   return { st, mat };
 }
-for (const C of [TopEngine, SkirtEngine, PantsEngine]) {             // decorations join the guide; workshop scores join the steps
+for (const C of [TopEngine, SkirtEngine, PantsEngine, MeshEngine]) { // decorations join the guide (12-17: 스캔한 3D 옷도); workshop scores join the steps
   const g0 = C.prototype.guide;
   C.prototype.guide = function () { const g = g0.call(this), dg = decoGuide(this); g.st.push(...dg.st); g.mat.push(...dg.mat); return g; };
 }
@@ -16343,7 +16385,7 @@ function dropAt(ev, pl) {
   if (eng !== EDIT) { EDIT = eng; renderSwitch(); }
   if (eng.kind === 'top' && ['sleeve', 'sBand', 'sRuffle'].includes(kind)) { toast('소매에는 아직 장식을 붙일 수 없어요'); return; }
   if (eng.kind === 'pants' && t === 'lace' && p.y < eng.crotchY) { toast('레이스는 바지 허리 둘레에만 달 수 있어요'); return; }
-  if (t === 'pocket') { if (eng.kind !== 'top') { toast('포켓은 상의 몸판에 붙여요'); return; } const lb = eng.addPocket(p); SEL = { eng, i: eng.s.pockets.length - 1, pk: true }; TAB = 'sketch'; commit(lb); return; }
+  if (t === 'pocket' && eng.kind === 'top' && !eng.it.mesh) { const lb = eng.addPocket(p); SEL = { eng, i: eng.s.pockets.length - 1, pk: true }; TAB = 'sketch'; commit(lb); return; }
   eng.s.decos = eng.s.decos || [];
   if (t === 'lace') { const ring = eng.kind === 'top' ? 'top' : ['t1', 't2'].includes(kind) ? kind : 'skirt'; eng.s.decos.push({ type: 'lace', ring, c: DECO.lace.c }); SEL = { eng, i: eng.s.decos.length - 1 }; commit('레이스 트림 달기'); return; }
   const { th, leg } = decoAt(eng, p); eng.s.decos.push({ type: t, th, y: p.y, ...(leg ? { leg } : {}), size: DECO[t].size, rot: 0, c: DECO[t].c }); SEL = { eng, i: eng.s.decos.length - 1 };
