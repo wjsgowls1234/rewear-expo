@@ -12898,6 +12898,12 @@ function initGarment(m) {
   ax.sort((a, b) => a - b); side = ax[Math.floor(ax.length * 0.98)];
   // 소매 정점: 옆선 + 1cm 바깥, 밑단에서 10cm 위 (밑단이 살짝 퍼진 곳은 몸판)
   for (let v = 0; v < nV; v++) { const dx = P0[v * 3] - cx; LAB[v] = Math.abs(dx) > side + 0.01 && P0[v * 3 + 1] > y0 + 0.10 ? (dx < 0 ? 1 : 2) : 0; }
+  // 12-16: 밑단이 부푼 옷(조끼 등)은 부푼 자리까지 소매로 잡혀 겨드랑이가 배 높이로 내려갔어요 → 옆선 바로 바깥을 위에서부터 훑어 2.5cm 넘게 빈 곳 아래는 몸판
+  for (const lab of [1, 2]) {
+    const q = []; for (let v = 0; v < nV; v++) if (LAB[v] === lab && Math.abs(P0[v * 3] - cx) < side + 0.06) q.push(P0[v * 3 + 1]);
+    q.sort((a, b) => b - a); let k = 1; while (k < q.length && q[k - 1] - q[k] < 0.025) k++;
+    if (k < q.length && k > 20) { const yl = q[k - 1] - 0.005; for (let v = 0; v < nV; v++) if (LAB[v] === lab && P0[v * 3 + 1] < yl && Math.abs(P0[v * 3] - cx) < side + 0.06) LAB[v] = 0; }
+  }
   // 소매 축: 주성분 방향 (바깥쪽을 향하게)
   SL = [1, 2].map((lab) => {
     const pts = []; for (let v = 0; v < nV; v++) if (LAB[v] === lab) pts.push(new THREE.Vector3(P0[v * 3], P0[v * 3 + 1], P0[v * 3 + 2]));
@@ -12926,7 +12932,7 @@ function initGarment(m) {
   SL.forEach((s, k) => setRing(ringsOld[k + 1], s.a, s.c.dot(s.a) + s.tmax - 0.003, s.lab));
   ringsOld.forEach((r) => r.computeLineDistances());
   // 겨드랑이 높이: 옆선 바로 바깥(0.5~3cm) 소매 정점 중 가장 낮은 곳
-  let yU = Infinity; for (let v = 0; v < nV; v++) { const ax_ = Math.abs(P0[v * 3] - cx); if (ax_ > side + 0.005 && ax_ < side + 0.03 && P0[v * 3 + 1] > y0 + 0.10) yU = Math.min(yU, P0[v * 3 + 1]); }
+  let yU = Infinity; for (let v = 0; v < nV; v++) { const ax_ = Math.abs(P0[v * 3] - cx); if (LAB[v] && ax_ < side + 0.03) yU = Math.min(yU, P0[v * 3 + 1]); }
   ARM = { yU, xS0: side + 0.03 };
   // 원래 목: 위쪽 경계(구멍 가장자리) 정점. UV 경계로 갈라진 정점은 위치로 합쳐서 판단
   const key = new Map(), id = new Int32Array(nV);
@@ -13240,6 +13246,13 @@ function ringLen(A, index, c, a, t, vsel) {
   }
   return L;
 }
+// 12-16: 스캔한 밑단은 들쭉날쭉해서 끝에서 2cm 안쪽에는 천이 일부만 있을 때가 있어요 (둘레 98cm가 32cm로 나와 '엉덩이에 걸려요'가 바로 떴어요)
+//   → 끝에서 2~12cm를 1cm씩 재서, 한 바퀴가 온전히 이어지는 첫 자리(위쪽 둘레의 90% 이상)를 써요 · step: 옷 안쪽으로 가는 방향 (+1 / -1)
+function hemLevel(A, index, c, a, t, vsel, step) {
+  const L = []; for (let k = 0; k <= 10; k++) L.push(ringLen(A, index, c, a, t + step * k * 0.01, vsel));
+  const up = L.slice(5).filter((x) => x > 0).sort((x, y) => x - y), ref = up.length ? up[up.length >> 1] : 0, k = L.findIndex((x) => x >= 0.9 * ref);
+  return t + step * Math.max(0, k) * 0.01;
+}
 const WID = {};   // 몸·소매·다리 반지름 표 (처음 쓸 때 만듦)
 // ---------- 통 줄이기 v2: 몸과의 여유를 비율로 줄임 ----------
 //   정점마다 가장 가까운 몸 점과 그 법선, 몸까지 거리(여유)를 원래 모양에서 한 번 구해 둠
@@ -13389,7 +13402,7 @@ function pantsApply() {
   const len0 = (L.reduce((s, l) => s + (l.tmax - l.t0), 0) / 2 + (PP.top - Math.max(...L.map((l) => l.c.y + l.a.y * l.t0)))) * 100;
   $m('#pdv').textContent = S.pd.toFixed(1);
   { const l = L[0], lv = SK ? (q) => LEG[q] > 0 : (q) => LEG[q] === 1, idx = geo.index ? geo.index.array : tri, o0 = new THREE.Vector3(0, 0, 0), c0 = l.c.dot(l.a);   // 실제 둘레 (한쪽 다리 · 치마는 한 바퀴)
-    const tT = c0 + l.t0 + (SK ? 0.18 : 0.05), tH = c0 + endT(l, ds) - 0.02, a0 = ringLen(P0, tri, o0, l.a, tT, lv), a1 = ringLen(A, idx, o0, l.a, tT, lv), b0 = ringLen(P0, tri, o0, l.a, tH, lv), b1 = ringLen(A, idx, o0, l.a, tH, lv);
+    const tT = c0 + l.t0 + (SK ? 0.18 : 0.05), tH = hemLevel(A, idx, o0, l.a, c0 + endT(l, ds) - 0.02, lv, -1), a0 = ringLen(P0, tri, o0, l.a, tT, lv), a1 = ringLen(A, idx, o0, l.a, tT, lv), b0 = ringLen(P0, tri, o0, l.a, tH, lv), b1 = ringLen(A, idx, o0, l.a, tH, lv);
     const f = (a, b) => (Math.abs(a - b) > 0.002 ? `${(a * 100).toFixed(1)} → ${(b * 100).toFixed(1)}` : (a * 100).toFixed(1)) + ' cm';
     $m('#pgirth').textContent = bk ? '숏팬츠 밑단은 통 조절 안 함' : SK ? `엉덩이 아래 ${f(a0, a1)} · 밑단 ${f(b0, b1)}` : `허벅지 ${f(a0, a1)} · 밑단 ${f(b0, b1)} (한쪽)`; }
 
@@ -13473,7 +13486,7 @@ function apply() {
   $m('#wcv').textContent = S.wc.toFixed(1); $m('#whv').textContent = S.wh.toFixed(1); $m('#wsv').textContent = S.ws.toFixed(1);
   if (ARM) {   // 실제 둘레 (가슴: 겨드랑이 5cm 아래, 밑단: 새 밑단 2cm 위, 소매: 소매 끝 2cm 안 · 한쪽)
     const idx = G.geometry.index.array, up = new THREE.Vector3(0, 1, 0), o0 = new THREE.Vector3(0, 0, 0), bodyV = (v) => !LAB[v];
-    const yc = ARM.yU - 0.05, yh = y0 + d + 0.02, ch0 = ringLen(P0, tri, o0, up, yc, bodyV), ch = ringLen(A, idx, o0, up, yc, bodyV), hm0 = ringLen(P0, tri, o0, up, yh, bodyV), hm = ringLen(A, idx, o0, up, yh, bodyV);
+    const yc = ARM.yU - 0.05, yh = hemLevel(A, idx, o0, up, y0 + d + 0.02, bodyV, 1), ch0 = ringLen(P0, tri, o0, up, yc, bodyV), ch = ringLen(A, idx, o0, up, yc, bodyV), hm0 = ringLen(P0, tri, o0, up, yh, bodyV), hm = ringLen(A, idx, o0, up, yh, bodyV);
     let sl0 = '', sl1 = ''; if (!sl && SL[0]) { const s = SL[0], tq = s.c.dot(s.a) + endT(s, ds) - 0.02, sv1 = (v) => LAB[v] === 1; sl0 = ringLen(P0, tri, o0, s.a, tq, sv1); sl1 = ringLen(A, idx, o0, s.a, tq, sv1); }
     const f = (a, b) => (Math.abs(a - b) > 0.002 ? `${(a * 100).toFixed(1)} → ${(b * 100).toFixed(1)}` : (a * 100).toFixed(1)) + ' cm';
     $m('#girth').textContent = `가슴 ${f(ch0, ch)} · 밑단 ${f(hm0, hm)}` + (sl0 ? ` · 소매 끝 ${f(sl0, sl1)}` : '');
@@ -19933,7 +19946,8 @@ function feasibility() {
         if (ea < tol) add('bad', e, `가슴둘레가 몸보다 ${(-ea).toFixed(1)}cm 작아요. ${word} 입을 수 없어요.`, '몸판 줄이기를 덜 하거나, 옆선 패널을 넣으세요.');
         else if (ea < tol + 2) add('warn', e, `가슴이 몸에 꽉 껴요 (여유 ${ea >= 0 ? '+' : ''}${ea.toFixed(1)}cm).`, M.knit ? '움직이기 불편할 수 있어요. 여유를 2cm 이상 두세요.' : '팔을 들기 어려워요. 여유를 4cm 이상 두세요.'); }
       if (m.waist) { const ea = m.waist - m.waistBody; if (ea < tol) add('bad', e, `허리둘레가 몸보다 ${(-ea).toFixed(1)}cm 작아 내려가지 않아요.`, '허리 라인 넣기나 몸판 줄이기 값을 줄이세요.'); else if (ea < tol + 1.5) add('warn', e, `허리가 몸에 꽉 껴요 (여유 ${ea >= 0 ? '+' : ''}${ea.toFixed(1)}cm).`, '앉을 때 불편할 수 있어요.'); }
-      { const bot = e.ev ? e.ev.bottom : s.hem; if (bot < BODY.hip_h + 2) { const hipBody = ringGirth(Math.max(bot + 1, 30), 0); if (m.hemG < hipBody + tol) add('bad', e, `밑단 둘레(${m.hemG.toFixed(0)}cm)가 그 높이의 몸(${hipBody.toFixed(0)}cm)보다 좁아 엉덩이에 걸려요.`, '밑단에 트임을 넣거나, 기장을 엉덩이 위로 줄이세요.'); } }
+      { const bot = e.ev ? e.ev.bottom : s.hem; const asWorn = e.it.mesh && s.mx && !(s.mx.d || s.mx.wc || s.mx.wh || s.mx.tel);   // 12-16: 밑단을 안 고친 스캔 옷은 실제로 입고 찍은 옷
+        if (!asWorn && bot < BODY.hip_h + 2) { const hipBody = ringGirth(Math.max(bot + 1, 30), 0); if (m.hemG < hipBody + tol) add('bad', e, `밑단 둘레(${m.hemG.toFixed(0)}cm)가 그 높이의 몸(${hipBody.toFixed(0)}cm)보다 좁아 엉덩이에 걸려요.`, '밑단에 트임을 넣거나, 기장을 엉덩이 위로 줄이세요.'); } }
       if (s.hem > BODY.bust_h - 3) add('bad', e, '밑단이 가슴선 위로 올라가 가슴 아래가 드러나요.', `기장을 ${(s.hem - (BODY.bust_h - 3)).toFixed(1)}cm 이상 덜 자르세요.`);
       else if (NECK_H - s.hem < NECK_H - BODY.bust_h + 7) add('warn', e, '가슴선 바로 아래까지 오는 크롭 기장이에요.', '안에 받쳐 입을 옷을 생각해 두세요.');
       const shoulderHalf = 0.2 * BODY.bust + 0.5;
