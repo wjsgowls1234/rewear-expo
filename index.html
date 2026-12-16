@@ -1190,7 +1190,7 @@ html,body{height:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:15px;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--add);outline-offset:2px}
-.app{height:100%;display:grid;grid-template-rows:auto 1fr;grid-template-columns:92px minmax(0,1fr) var(--panelw,440px);grid-template-areas:"top top top" "rail stage panel"}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr;grid-template-columns:92px minmax(0,1fr) 440px;grid-template-areas:"top top top" "rail stage panel"}
 .top{grid-area:top;display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-size:26px;letter-spacing:.02em;line-height:1}
 .brand small{font-family:var(--sans);font-size:12px;color:var(--muted);letter-spacing:0;margin-left:8px;font-weight:500}
@@ -22956,26 +22956,6 @@ $('#closeCol').onclick = () => ($('#collection').hidden = true); document.queryS
   if (top && fl && 'IntersectionObserver' in window) new IntersectionObserver(([en]) => { fl.hidden = en.isIntersecting || document.body.classList.contains('welcoming'); }).observe(top); } $('#modebar button').onclick = () => setMode('view');
 function resize() { const r = wrap.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(r.height, 1); camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(wrap); resize();
-{ // 12-16: 디자인 화면의 오른쪽 창 너비를 끌어서 조절 (두 번 누르면 원래대로 · 이 브라우저에 기억) · 좁은 화면(세로로 쌓일 때)에서는 안 보여요
-  const KEY = 'rewear.panelw.v1', DEF_W = 440, app = document.querySelector('.app'), main = document.querySelector('main.stage'), g = document.createElement('div');
-  g.id = 'panelGrip'; g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'vertical'); g.setAttribute('aria-label', '오른쪽 창 너비 조절'); g.tabIndex = 0; g.title = '끌어서 오른쪽 창 너비 조절 · 두 번 누르면 원래대로'; g.innerHTML = '<i></i>';
-  const st = document.createElement('style'); st.textContent = `#panelGrip{position:absolute;right:0;top:0;bottom:0;width:18px;z-index:30;cursor:col-resize;touch-action:none;display:grid;place-items:center;outline:0}
-#panelGrip i{width:8px;height:64px;border-radius:999px;background:#fbf9f4;border:1.5px solid #1f2f52;box-shadow:0 2px 6px rgba(31,47,82,.25);transition:height .15s,background .15s}
-#panelGrip:hover i,#panelGrip:focus-visible i,#panelGrip.on i{height:96px;background:#e0ad6c}
-body.welcoming #panelGrip,body[data-fs]:not([data-fs="6"]) #panelGrip{display:none} @media (max-width:860px){#panelGrip{display:none}} body.panel-sizing{cursor:col-resize;user-select:none}`; document.head.appendChild(st); main.appendChild(g);
-  const lim = (w) => Math.round(Math.max(320, Math.min(w, Math.max(320, innerWidth - 92 - 340)))); let want = DEF_W;   // 3D 화면은 최소 340px 남겨요
-  const put = () => { const w = lim(want); app.style.setProperty('--panelw', w + 'px'); g.setAttribute('aria-valuenow', w); };
-  const set = (w, keep) => { want = lim(w); put(); if (keep) try { localStorage.setItem(KEY, want); } catch { /* storage unavailable */ } };
-  try { const v = +localStorage.getItem(KEY); if (v >= 320) { want = v; put(); } } catch { /* storage unavailable */ }
-  let d = null;
-  g.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); d = { x: e.clientX, w: document.getElementById('panel').getBoundingClientRect().width }; g.setPointerCapture(e.pointerId); g.classList.add('on'); document.body.classList.add('panel-sizing'); });
-  g.addEventListener('pointermove', (e) => { if (!d) return; e.stopPropagation(); set(d.w + d.x - e.clientX); });
-  const end = (e) => { if (!d) return; d = null; g.classList.remove('on'); document.body.classList.remove('panel-sizing'); set(want, true); };
-  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); g.addEventListener('lostpointercapture', end);
-  g.addEventListener('dblclick', () => set(DEF_W, true));
-  g.addEventListener('keydown', (e) => { const k = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); set(want + k, true); } else if (e.key === 'Home') { e.preventDefault(); set(DEF_W, true); } });
-  addEventListener('resize', () => { if (app.style.getPropertyValue('--panelw')) put(); });
-}
 // =====================================================================================================
 // WARDROBE IN THE ACCOUNT + TEAM TEST WARDROBE + TEST AVATARS
 //   내 옷장: data/users/<me>/profile/wardrobe/<itemId>   (only me; the browser copy under WARDKEY stays as a cache)
