@@ -19931,9 +19931,12 @@ window.__onboard = { openWelcome, startTour, OB };
 //   불가(bad): as designed it cannot be put on / built.   주의(warn): possible, but the result differs from the 3D.
 // Every rule uses the scanned body, the garment's measures and the fabric physics (fabric.js).
 // =====================================================================================================
+// 12-16: 스캔한 옷을 아직 하나도 안 고쳤으면 검사하지 않아요 (실제로 입고 찍은 옷이라 '만들 수 없는 수정'이 있을 수 없어요) · 고치면 바로 검사해요
+const feasUntouched = (e) => { const s = e.s, s0 = e.s0; if (!s || !s0 || !(e.it.mesh || /^scan_/.test(e.id))) return false; const k = (x) => JSON.stringify({ ...x, fab: 0 }); return s.mx && s0.mx ? k(s.mx) === k(s0.mx) && !(s.decos || []).length && !(s.pockets || []).length : k(s) === k(s0); };
 function feasibility() {
   const out = [], add = (lv, e, t, fix) => { const w = { lv, item: e.it.title, kind: e.kind, t, fix }; Object.defineProperties(w, { eng: { value: e }, zone: { value: feasZone(e, t) } }); out.push(w); };   // 1125: 부위(zone)는 3D 표시용, 내보내기 JSON에는 안 들어가요
   for (const e of worn()) {
+    if (feasUntouched(e)) continue;
     const s = e.s, s0 = e.s0, m = e.measures();
     if (e.kind === 'top') {
       const M = matOf(e, 'body'), tol = M.knit ? -4 : 0, word = M.knit ? '니트라 조금은 늘어나지만' : '신축이 없는 원단이라';
