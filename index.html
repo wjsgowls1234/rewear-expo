@@ -14543,7 +14543,7 @@ function openGuide() {
         impact: { estimate: true, water_l: Math.round(kg * IMP.water_l_per_kg), drink_years: round((kg * IMP.water_l_per_kg) / (IMP.drink_l_per_day * 365), 1), co2_kg: round(kg * IMP.co2_kg_per_kg, 1), pine_months: Math.round(((kg * IMP.co2_kg_per_kg) / IMP.pine_co2_kg_per_year) * 12), basis: IMP } };
     })(),
   };
-  LAST_DPP = { dpp, thumb: after };
+  LAST_DPP = { dpp, thumb: after, before };   // 1216: before = 원래 옷 그림 (착용 사진 여권의 리폼 전후 비교)
   const fabRows = Object.entries(byFab).map(([f, a]) => `<tr><td>${f}</td><td class="num">${Math.round(a).toLocaleString()} cm²</td><td class="num">${(Math.ceil((a * 1.15) / 110 / 10) / 10).toFixed(1)} m</td></tr>`).join('');
   const fitRows = G.map((g) => {
     const e = g.eng, m = g.m, head = G.length > 1 ? `<tr><th colspan="3">${e.it.title}</th></tr>` : '';
@@ -25938,7 +25938,11 @@ function ppBuild() {
   const hero = document.createElement('section'); hero.className = 'pp-hero'; hero.dataset.sec = 'passport';
   const issued = String(D.created || '').slice(0, 10).replace(/-/g, '.');
   try { const I = C.impact || {}; window.__ppPub = { v: 2, id: D.id, t: D.title || '', n: names, f: fabs, d: issued, s: stage, k: keptPct, g: Math.round(C.original_fabric_kept_g || 0), a: [Math.round(kept), Math.round(off), Math.round(add)],
-    i: C.impact ? [I.pine_months, I.co2_kg, I.drink_years, Math.round(I.water_l || 0)] : null, b: (C.by_item || []).filter((p) => p.kept_g).slice(0, 4).map((p) => [String(p.name || '').slice(0, 30), Math.round(p.kept_g)]) }; } catch { window.__ppPub = null; }   // 1216: 입어 보기 QR → 착용 사진을 붙인 여권 페이지(p.html)에 쓸 요약
+    i: C.impact ? [I.pine_months, I.co2_kg, I.drink_years, Math.round(I.water_l || 0)] : null, b: (C.by_item || []).filter((p) => p.kept_g).slice(0, 4).map((p) => [String(p.name || '').slice(0, 30), Math.round(p.kept_g)]),
+    it: (D.items || []).slice(0, 4).map((x) => [String(x.name || '').slice(0, 30), String(x.fabric || '').slice(0, 30)]), tm: (D.reform && D.reform.estimated_time_min) || 0, lv: (D.reform && D.reform.difficulty) || '',
+    op: [...new Set((D.reform && D.reform.operations) || [])].slice(-3).map((x) => String(x).slice(0, 24)) };
+    try { const st = dcState(); window.__ppPub.df = (st.defects || []).length; window.__ppPub.pc = dcIds().reduce((n, i2) => n + ((dcGet(i2).units || []).length), 0); } catch { /* 해체 기록 없음 */ }
+    window.__ppImgs = { after: LAST_DPP.thumb || '', before: LAST_DPP.before || '' }; } catch { window.__ppPub = null; }   // 1216: 입어 보기 QR → 착용 사진을 붙인 여권 페이지(p.html)에 쓸 요약
   hero.innerHTML = `<div class="pp-ticket"><div class="pp-main"><div class="pp-top">
     ${LAST_DPP.thumb ? `<figure class="pp-photo"><img src="${LAST_DPP.thumb}" alt="리폼한 옷을 입은 모습"></figure>` : '<span></span>'}
     <div><p class="eyebrow">리폼 여권</p><h1>${escapeHTML(D.title)}</h1>
@@ -27676,17 +27680,31 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
     const PASS_PAGE = 'https://wjsgowls1234.github.io/rewear-expo/p.html';
     async function passLink(photo) {
       const P = window.__ppPub; if (!P || !P.id) return '';
-      const tr = $('#guideBody .pp-trust'); const o = { ...P, tr: tr ? tr.textContent.trim().slice(0, 60) : '', ph: photo };
+      const g = $('#guideBody'), tr = g && g.querySelector('.pp-trust');
+      /* 원단별 관리법: [원단, 세탁, 건조, 다림질] */
+      const care = g ? [...g.querySelectorAll('.pp-carerow')].slice(0, 4).map((r) => [((r.querySelector('b') || {}).textContent || '').trim().slice(0, 24), ...['세탁', '건조', '다림질'].map((k) => { const t = [...r.querySelectorAll('.pp-ct')].find((c) => ((c.querySelector('em') || {}).textContent || '').trim() === k); return t ? ((t.querySelector('span') || {}).textContent || '').trim().slice(0, 16) : ''; })]) : [];
+      /* 다 입은 뒤 안내: 글 대신 짧은 표시 (QR을 짧게) */
+      const tips = g ? [...g.querySelectorAll('.pp-care .dpp-cols li')].map((l) => l.textContent) : [], e = [];
+      if (tips.some((t) => /모두 되돌릴/.test(t))) e.push('r'); else if (tips.some((t) => /되돌릴 수 없/.test(t))) e.push('n');
+      if (tips.some((t) => /니트와 직물/.test(t))) e.push('m'); if (tips.some((t) => /다른 아이템/.test(t))) e.push('x');
+      /* 리폼 전·후 그림도 함께 올려요 (1시간 보관) */
+      const up = async (src) => { if (!src) return ''; try { const im = new Image(); im.src = src; await im.decode(); const k = Math.min(1, 560 / im.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82)), r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: b }), j = await r.json(); return r.ok && j.url ? new URL(j.url, location.href).href : ''; } catch { return ''; } };
+      const I = window.__ppImgs || {}, [af, bf] = await Promise.all([up(I.after), up(I.before)]);
+      const o = { ...P, tr: tr ? tr.textContent.trim().slice(0, 60) : '', ph: photo, af, bf, ca: care, e, ts: Date.now() };
       const raw = new TextEncoder().encode(JSON.stringify(o)), b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
       let pk = ''; try { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(raw); w.close(); pk = 'z' + b64(new Uint8Array(await new Response(cs.readable).arrayBuffer())); } catch { pk = 'r' + b64(raw); }
       const base = /github\.io$/.test(location.hostname) ? new URL('p.html', location.href).href : PASS_PAGE;
       return base + '#w=' + pk;
     }
-    window.__passLink = passLink;
+    /* 1216: 착용 사진을 설계서 여권의 '착용 사진' 칸에도 붙여요 */
+    function wearToGuide(src) { const w = $('#guideBody .pp-wear'); if (!w || !src) return; w.classList.add('has'); w.innerHTML = `<img src="${src}" alt="AI로 입어 본 착용 사진"><b>착용 사진 · ${today()}</b>`; }
+    window.__passLink = passLink; window.__wearToGuide = wearToGuide;
     async function done(withPhoto) {
       $('#tNo').textContent = passNo(); set('done'); $('#tQr').innerHTML = '';
       if (!withPhoto) { $('#tShot').hidden = true; copyPassQr(); $('#tQrT').textContent = '폰으로 찍으면 공개용 여권이 열려요'; $('#tQrS').textContent = '착용 사진 없이 여권만 가져가요'; return; }
       $('#tShotCap').textContent = '여권에 붙었어요'; $('#tQrT').textContent = '올리는 중…'; $('#tQrS').textContent = '';
+      try { wearToGuide(T.photo.toDataURL('image/jpeg', 0.85)); } catch { /* 설계서가 없음 */ }
       try {
         const blob = await new Promise((r) => T.photo.toBlob(r, 'image/jpeg', 0.85));
         const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }), j = await r.json();
@@ -27886,6 +27904,8 @@ body[data-fs="4"] #rwDotKey, body[data-fs="5"] #rwDotKey, body[data-fs="6"] #rwD
 .pp-stub .pp-qr .pp-qrcap, .pp-stub .pp-qr .row { justify-self: center; }   /* 1216: 안내 글과 공개용 저장·복사를 QR 옆 칸 가운데로 */
 .pp-stub .pp-qr .pp-qrcap { text-align: center !important; }
 .pp-stub .pp-qr .row { width: min(100%, 150px); }
+.pp-stub .pp-wear.has { padding: 8px !important; gap: 6px; border-style: solid; }
+.pp-stub .pp-wear.has img { display: block; width: 100%; border-radius: 8px; }
 </style>
 <script id="ux-p3-1203-js">
 (() => {
