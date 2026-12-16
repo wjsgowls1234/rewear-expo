@@ -25333,6 +25333,18 @@ async function dppHash(s) {
 async function dppExport(d, scope) {          // 내보낼 때의 스냅샷에 해시를 붙인다: integrity 항목을 뺀 JSON(키 정렬)의 SHA-256
   const v = dppView(d, scope); v.integrity = { hash: await dppHash(dppCanon(v)), alg: 'SHA-256', over: 'integrity 항목을 뺀 JSON을 키 이름순으로 정렬한 문자열', at: new Date().toISOString() }; return v;
 }
+// 12-17 옷 라벨용 QR: 흰 여백 4칸 · 검정 · 큰 PNG. 여권이 인터넷(Firebase)에 있으면 주소만 담은 짧은 QR, 없으면 요약까지 담은 QR (촘촘해서 크게 뽑아야 해요)
+async function dppLabelQR(d) {
+  let t = null, short = false; const base = dppBase();
+  if (base === DPP_PASS) { try { const c = new AbortController(), tm = setTimeout(() => c.abort(), 5000), r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB_CFG.projectId}/databases/(default)/documents/passports/${encodeURIComponent(d.id)}`, { cache: 'no-store', signal: c.signal }); clearTimeout(tm); short = r.ok; } catch { /* 못 물어봤으면 요약까지 담은 QR */ } }
+  try { t = short ? base + encodeURIComponent(d.id) : await dppQRText(d); } catch { t = null; }
+  if (!t || !/^https?:/.test(t) || !window.rwQRcode) { toast('라벨 QR을 만들지 못했어요'); return false; }
+  const q = window.rwQRcode(0, short ? 'M' : 'L'); q.addData(t); q.make(); const n = q.getModuleCount(), w = n + 8, s = Math.ceil(1600 / w), c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = c.height = w * s; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + 4) * s, (r + 4) * s, s, s);
+  const cm = Math.ceil(w * 0.045 * 2) / 2, blob = await new Promise((r) => c.toBlob(r, 'image/png'));   // 한 칸 0.45mm 이상
+  return saveFiles([{ name: `${d.id}_라벨QR_${cm}cm이상.png`, data: blob, type: 'image/png' }], `${d.id}_라벨QR.zip`, `라벨 QR을 저장했어요 · ${cm}cm 이상으로 인쇄하고 휴대폰으로 먼저 찍어 보세요`);
+}
 async function dppSave(d, scope) { const v = await dppExport(d, scope); await saveFiles([{ name: `${d.id}_${scope}.json`, data: JSON.stringify(v, null, 2), type: 'application/json' }], `${d.id}_${scope}.zip`, `${DPP_SCOPES[scope].n} DPP를 저장했어요${scope === 'owner' ? ' · 몸 치수가 들어 있어요' : ''}`); }
 async function dppCopyScope(d, scope) { const v = await dppExport(d, scope); copyText(JSON.stringify(v, null, 2), `${DPP_SCOPES[scope].n} DPP를 복사했어요${scope === 'owner' ? ' · 몸 치수가 들어 있어요' : ''}`); }
 function dppBasisLabel(b) { return { '영상 스캔 실측': '영상 스캔으로 잰 치수', '사진 기반 스캔': '사진 스캔으로 잰 치수', '사진 스케일 추정': '사진으로 어림한 치수' }[b] || b; }   // 화면에 보이는 말만 바꿔요 (DPP 기록 값은 그대로)
@@ -25438,6 +25450,7 @@ function colShare(x) {
   const items = [
     ['link', '공개 링크 복사', linkOk ? '받은 사람이 열면 공개 DPP가 바로 보여요. 몸 치수는 없어요.' : '공개 주소가 아직 없어요. DPP 카드 화면(만들기를 끝낸 뒤)에서 이 편집기를 올려 둔 주소를 먼저 넣어 주세요.', '복사', ''],
     ['card', '여권 카드 이미지', '메신저·SNS에 올릴 수 있는 그림이에요. 공개 정보만 들어가요.', '만들기', ''],
+    ['label', '옷 라벨용 QR', '흰 여백이 있는 인쇄용 QR 이미지예요. 찍으면 공개용 여권이 열려요.', '저장', ''],
     ['pub', '공개용 DPP 파일', '누구에게 줘도 되는 기록이에요 (JSON).', '저장', ''],
     ['maker', '제작자용 작업지시서', mk ? '수선집·제작자용이에요. 옷 치수·패턴 수정·재료·순서가 있고 몸 치수는 없어요. 그림과 파일로 줘요.' : x.status === 'done' ? '완성된 리폼이라 작업지시서는 닫혀 있어요. 다시 맡기려면 컬렉션 카드에서 단계를 ‘만드는 중’으로 돌리세요.' : '설계를 확정하면 만들 수 있어요. 컬렉션 카드에서 단계를 ‘설계 확정’으로 바꾸세요.', mk ? '만들기' : x.status === 'done' ? '완성됨' : '설계 확정 후', mk ? '' : 'off'],
     ['post', '팀 갤러리에 올리기', '팀원이 보는 갤러리에 공개용으로 올라가요.', '올리기', ''],
@@ -25448,6 +25461,7 @@ function colShare(x) {
     const k = b.dataset.sh; if (k === 'close') { ov.hidden = true; return; }
     if (k === 'link') { const u = await dppQRText(x.dpp); if (!u) { toast('공개 주소가 없어요. 주소를 먼저 넣어 주세요'); return; } copyText(u, '공개 링크를 복사했어요'); }
     else if (k === 'card') { ov.hidden = true; dppCard(x); }
+    else if (k === 'label') dppLabelQR({ ...x.dpp, id: x.id });
     else if (k === 'pub') dppSave(x.dpp, 'public'); else if (k === 'maker') { if (!mk) return; ov.hidden = true; dppMakerCard(x); } else if (k === 'own') dppSave(x.dpp, 'owner');
     else if (k === 'post') { b.disabled = true; await galPost(x); b.disabled = false; }
   }));
@@ -26063,7 +26077,7 @@ function ppBuild() {
   <div class="pp-stub"><p class="pp-stub-h"><span>REWEAR · 리폼 여권</span><span class="pp-st">${escapeHTML(stage)}</span></p>
     <dl class="pp-id"><div><dt>여권 번호</dt><dd class="no">${escapeHTML(D.id)}</dd></div>${issued ? `<div><dt>발급일</dt><dd>${issued}</dd></div>` : ''}</dl>
     <div class="pp-qr"><canvas width="156" height="156" role="img" aria-label="이 옷의 여권 QR 코드"></canvas><small class="pp-qrcap">QR을 만드는 중…</small>
-      <div class="row"><button type="button" class="chip" id="ppSave">공개용 저장</button><button type="button" class="chip" id="ppCopy">복사</button></div></div>
+      <div class="row"><button type="button" class="chip" id="ppLabel" title="옷 라벨에 인쇄할 QR 이미지를 저장해요">라벨 QR</button><button type="button" class="chip" id="ppSave">공개용 저장</button><button type="button" class="chip" id="ppCopy">복사</button></div></div>
   </div></div>
   <div class="pp-tabs" role="tablist" aria-label="설계서 보기"><button type="button" role="tab" data-pp="pp">여권 내용</button><button type="button" role="tab" data-pp="mk">만드는 법</button></div>`;
   // 치수 신뢰 표시는 제목 밑 큰 글씨 대신 여권 카드 안 작은 줄로
@@ -26086,6 +26100,7 @@ function ppBuild() {
   body.classList.add('pp-on'); show('pp');
   // 여권 카드의 저장·복사는 '공개용' 버튼과 같은 일을 해요
   const fire = (act) => { const b = body.querySelector(`[data-dscope="public"][data-act="${act}"]`); if (b) b.click(); };
+  hero.querySelector('#ppLabel').onclick = () => { const c = curColFor(); dppLabelQR(c && c.id ? { ...D, id: c.id } : D); };   // 컬렉션에 저장한 리폼이면 그 번호로 (설계서를 열 때마다 새 번호가 생겨서)
   hero.querySelector('#ppSave').onclick = () => fire('save'); hero.querySelector('#ppCopy').onclick = () => fire('copy');
   // 흐름 안에서는 아래 바에 '이전'이 있고 위에 '컬렉션'이 있어, 같은 일을 하는 머리줄을 숨겨요
   const g = $('#guide'), prev = $('#fPrev'); if (g) g.classList.toggle('pp-nobar', !!(prev && prev.offsetParent));
