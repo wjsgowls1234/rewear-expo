@@ -25937,6 +25937,8 @@ function ppBuild() {
   const stage = ((one('.dpp-stages li.now') || {}).textContent || '설계안').trim();
   const hero = document.createElement('section'); hero.className = 'pp-hero'; hero.dataset.sec = 'passport';
   const issued = String(D.created || '').slice(0, 10).replace(/-/g, '.');
+  try { const I = C.impact || {}; window.__ppPub = { v: 2, id: D.id, t: D.title || '', n: names, f: fabs, d: issued, s: stage, k: keptPct, g: Math.round(C.original_fabric_kept_g || 0), a: [Math.round(kept), Math.round(off), Math.round(add)],
+    i: C.impact ? [I.pine_months, I.co2_kg, I.drink_years, Math.round(I.water_l || 0)] : null, b: (C.by_item || []).filter((p) => p.kept_g).slice(0, 4).map((p) => [String(p.name || '').slice(0, 30), Math.round(p.kept_g)]) }; } catch { window.__ppPub = null; }   // 1216: 입어 보기 QR → 착용 사진을 붙인 여권 페이지(p.html)에 쓸 요약
   hero.innerHTML = `<div class="pp-ticket"><div class="pp-main"><div class="pp-top">
     ${LAST_DPP.thumb ? `<figure class="pp-photo"><img src="${LAST_DPP.thumb}" alt="리폼한 옷을 입은 모습"></figure>` : '<span></span>'}
     <div><p class="eyebrow">리폼 여권</p><h1>${escapeHTML(D.title)}</h1>
@@ -27670,6 +27672,17 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
     function copyPassQr() { const src = $('#guideBody .pp-qr canvas, #guideBody .pp-qr img'); const box = $('#tQr'); box.innerHTML = '';
       if (src && src.tagName === 'CANVAS') { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); box.appendChild(c); }
       else if (src) { const i = new Image(); i.src = src.src; box.appendChild(i); } return !!src; }
+    /* 1216: 착용 사진을 붙인 여권 페이지 주소 (GitHub Pages의 p.html · #w=압축한 여권 요약 + 사진 주소) */
+    const PASS_PAGE = 'https://wjsgowls1234.github.io/rewear-expo/p.html';
+    async function passLink(photo) {
+      const P = window.__ppPub; if (!P || !P.id) return '';
+      const tr = $('#guideBody .pp-trust'); const o = { ...P, tr: tr ? tr.textContent.trim().slice(0, 60) : '', ph: photo };
+      const raw = new TextEncoder().encode(JSON.stringify(o)), b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+      let pk = ''; try { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(raw); w.close(); pk = 'z' + b64(new Uint8Array(await new Response(cs.readable).arrayBuffer())); } catch { pk = 'r' + b64(raw); }
+      const base = /github\.io$/.test(location.hostname) ? new URL('p.html', location.href).href : PASS_PAGE;
+      return base + '#w=' + pk;
+    }
+    window.__passLink = passLink;
     async function done(withPhoto) {
       $('#tNo').textContent = passNo(); set('done'); $('#tQr').innerHTML = '';
       if (!withPhoto) { $('#tShot').hidden = true; copyPassQr(); $('#tQrT').textContent = '폰으로 찍으면 공개용 여권이 열려요'; $('#tQrS').textContent = '착용 사진 없이 여권만 가져가요'; return; }
@@ -27678,8 +27691,9 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
         const blob = await new Promise((r) => T.photo.toBlob(r, 'image/jpeg', 0.85));
         const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }), j = await r.json();
         if (!r.ok || !j.url) throw new Error(j.error || r.status);
-        const QR = (await import('https://esm.sh/qrcode@1.5.4')).default; const im = new Image(); im.src = await QR.toDataURL(j.url, { margin: 1, width: 480, errorCorrectionLevel: 'M' }); im.alt = 'QR 코드'; $('#tQr').appendChild(im);
-        $('#tQrT').textContent = '폰으로 찍으면 착용샷이 열려요'; $('#tQrS').textContent = '1시간 뒤 사진이 지워져요';
+        const photo = new URL(j.url, location.href).href, link = await passLink(photo);   // 1216: 사진만이 아니라 착용 사진을 붙인 여권 페이지로
+        const QR = (await import('https://esm.sh/qrcode@1.5.4')).default; const im = new Image(); im.src = await QR.toDataURL(link || photo, { margin: 1, width: 480, errorCorrectionLevel: link ? 'L' : 'M' }); im.alt = 'QR 코드'; $('#tQr').appendChild(im);
+        $('#tQrT').textContent = link ? '폰으로 찍으면 착용 사진이 붙은 여권이 열려요' : '폰으로 찍으면 착용샷이 열려요'; $('#tQrS').textContent = '1시간 뒤 사진이 지워져요';
         try { window.__decart && fetch('/api/ev', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ e: 'qr' }) }).catch(() => {}); } catch {}
       } catch (e) {
         copyPassQr(); $('#tQrT').textContent = '착용샷을 올리지 못했어요'; $('#tQrS').textContent = '이 QR은 공개용 여권이에요 · 사진은 [사진 저장]으로 받아 가세요';

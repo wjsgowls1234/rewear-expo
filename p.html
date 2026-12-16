@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REWEAR · 리폼 여권</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* 1216: 입어 보기에서 찍은 착용 사진을 붙인 리폼 여권 (편집기 설계서의 여권 카드와 같은 모양) */
+:root{--ink:#1f2f52;--cream:#faf8f3;--line:rgba(31,47,82,.12);--muted:#5d6880;--gold:#e8b64c;--off:#d9a54a;--add:#9aa3b8;--bg:#dfe7f0}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans KR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all;line-height:1.5;padding:20px 16px calc(32px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto}
+.top{display:flex;align-items:baseline;gap:10px;margin:0 4px 16px}
+.logo{font-weight:700;font-size:24px;letter-spacing:.04em;line-height:1}
+.logo b{color:#858b92;font-weight:700}
+.top span{font-size:13px;color:var(--muted)}
+.ticket{background:var(--cream);border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(31,47,82,.14)}
+.wear{position:relative;margin:0;background:#151a24;min-height:200px}
+.wear img{display:block;width:100%;height:auto}
+.wear .lab{position:absolute;left:14px;top:14px;padding:5px 12px;border-radius:999px;background:#e8c99a;color:var(--ink);font-size:13px;font-weight:700}
+.wear .gone{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#cdd5e3;font-size:14px}
+.wear .gone[hidden]{display:none}
+.main{padding:22px 20px 20px}
+.eyebrow{margin:0 0 4px;font-size:12.5px;color:var(--muted);letter-spacing:.06em}
+h1{margin:0 0 14px;font-size:22px;line-height:1.35;font-weight:700}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0 0 18px}
+.facts dt{font-size:12px;color:var(--muted)}.facts dd{margin:2px 0 0;font-size:14px;font-weight:500}
+.reuse{border-top:1px solid var(--line);padding-top:18px}
+.rhead{display:flex;align-items:center;gap:14px}
+.big{font-family:'IBM Plex Mono',monospace;font-size:44px;font-weight:600;line-height:1;letter-spacing:-.02em}
+.rlab{margin:0;font-size:14px;font-weight:600}
+.n{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#e7e2d8;margin:14px 0 10px}
+.bar i{display:block;height:100%}.bar .k{background:var(--ink)}.bar .o{background:var(--off)}.bar .a{background:var(--add)}
+.leg{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:0}
+.leg .k{background:var(--ink)}.leg .o{background:var(--off)}.leg .a{background:var(--add)}
+.leg b{font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600}
+.lede{margin:18px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.imp{display:grid;gap:8px}
+.imp>div{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.imp svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.imp p{margin:0;display:grid}.imp b{font-size:14px}.imp span{font-size:12.5px;color:var(--muted)}
+details{margin-top:14px;font-size:13px}
+summary{cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";}details[open] summary::before{content:"▾ "}
+details table{border-collapse:collapse;margin:8px 0;width:100%}details td{padding:4px 0;border-bottom:1px solid var(--line)}details td+td{text-align:right}
+details p{margin:6px 0 0;color:var(--muted)}
+.trust{margin:16px 0 0}.trust span{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted);background:#fff}
+.perf{position:relative;height:0;border-top:3px dashed var(--gold);margin:0 18px}
+.perf::before,.perf::after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.perf::before{left:-30px}.perf::after{right:-30px}
+.stub{background:var(--ink);color:#e9edf5;padding:18px 20px 20px}
+.sh{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;font-size:13px;color:#c8d0df}
+.st{border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:2px 9px;color:#fff}
+.id{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0}
+.id dt{font-size:12px;color:#a9b3c6}.id dd{margin:2px 0 0;font-size:15px}
+.id .no{font-family:'IBM Plex Mono',monospace;color:var(--gold);font-size:20px;letter-spacing:.02em}
+.note{margin:14px 4px 0;font-size:12px;color:var(--muted);text-align:center}
+.err{background:var(--cream);border-radius:20px;padding:28px 22px;text-align:center}
+.err h1{font-size:19px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><span class="logo"><b>RE</b>WEAR</span><span>리폼 여권</span></header>
+  <main id="app" aria-live="polite"></main>
+  <p class="note">AI로 입어 본 사진이라 실제 핏과 조금 다를 수 있어요 · 사진은 찍은 뒤 1시간이 지나면 지워져요</p>
+</div>
+<script>
+(async () => {
+  const app = document.getElementById('app');
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = (n) => Math.round(+n || 0).toLocaleString('ko-KR');
+  const fail = (msg) => { app.innerHTML = `<div class="err"><h1>여권을 읽지 못했어요</h1><p>${esc(msg)}</p></div>`; };
+  const s = (location.hash.match(/[#&]w=([\w-]+)/) || [])[1];
+  if (!s) return fail('QR 주소가 중간에 잘린 것 같아요. 다시 찍어 주세요.');
+  let P;
+  try {
+    const u8 = Uint8Array.from(atob(s.slice(1).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); let raw = u8;
+    if (s[0] === 'z') { const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(u8); w.close(); raw = new Uint8Array(await new Response(ds.readable).arrayBuffer()); }
+    P = JSON.parse(new TextDecoder().decode(raw));
+  } catch (e) { return fail('이 휴대폰의 브라우저가 여권 요약을 풀지 못했어요. 다른 브라우저로 열어 보세요.'); }
+  if (!P || !P.id) return fail('여권 번호가 없어요.');
+  document.title = `${P.t || '리폼'} · REWEAR 리폼 여권`;
+  const a = P.a || [0, 0, 0], tot = Math.max(a[0] + a[1] + a[2], 1), pc = (x) => (100 * x / tot).toFixed(1) + '%', I = P.i;
+  const photo = /^https?:\/\//.test(P.ph || '') ? P.ph : '';
+  const tree = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l-7 9h4l-6 8h5l-5 7h18l-5-7h5l-6-8h4z"/><path d="M16 27v3"/></svg>';
+  const drop = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c-5 7-9 11-9 16a9 9 0 0 0 18 0c0-5-4-9-9-16z"/><path d="M11.5 20.5a4.5 4.5 0 0 0 4.5 4.5"/></svg>';
+  app.innerHTML = `<article class="ticket">
+    ${photo ? `<figure class="wear"><img id="wearImg" src="${esc(photo)}" alt="리폼한 옷을 AI로 입어 본 착용 사진"><span class="lab">착용 사진</span><div class="gone" id="wearGone" hidden>착용 사진은 1시간이 지나 지워졌어요.<br>여권 내용은 그대로 볼 수 있어요.</div></figure>` : ''}
+    <div class="main">
+      <p class="eyebrow">리폼 여권</p><h1>${esc(P.t || '리폼')}</h1>
+      <dl class="facts"><div><dt>원래 옷</dt><dd>${esc(P.n || '—')}</dd></div><div><dt>원단</dt><dd>${esc(P.f || '—')}</dd></div></dl>
+      <section class="reuse">
+        <div class="rhead"><span class="big">${Math.round(+P.k || 0)}%</span><p class="rlab">원래 옷의 천 중 다시 쓴 비율${P.g ? ` · 약 <span class="n">${nf(P.g)}g</span>` : ''}</p></div>
+        <div class="bar" role="img" aria-label="그대로 쓴 천 ${nf(a[0])}, 잘라낸 자투리 ${nf(a[1])}, 새로 더한 원단 ${nf(a[2])} 제곱센티미터"><i class="k" style="width:${pc(a[0])}"></i><i class="o" style="width:${pc(a[1])}"></i><i class="a" style="width:${pc(a[2])}"></i></div>
+        <ul class="leg"><li><i class="k"></i>그대로 쓴 천 <b>${nf(a[0])}</b> cm²</li><li><i class="o"></i>잘라낸 자투리 <b>${nf(a[1])}</b> cm²</li><li><i class="a"></i>새로 더한 원단 <b>${nf(a[2])}</b> cm²</li></ul>
+        ${I && P.g ? `<p class="lede">새 천을 사는 대신 입던 옷의 천 <b>약 <span class="n">${nf(P.g)}g</span></b>을 다시 써서, 이만큼 아낄 수 있어요</p>
+        <div class="imp"><div>${tree}<p><b>소나무 한 그루의 약 <span class="n">${nf(I[0])}</span>달치 흡수량</b><span>CO₂ 약 <span class="n">${esc(I[1])}kg</span>을 덜 내보내요</span></p></div>
+        <div>${drop}<p><b>한 사람이 <span class="n">${esc(I[2])}</span>년 동안 마실 물</b><span>물 약 <span class="n">${nf(I[3])}L</span>를 아껴요</span></p></div></div>
+        <details><summary>천 사용 내역과 계산 방법</summary>${(P.b || []).length ? `<table>${P.b.map((r) => `<tr><td>${esc(r[0])}</td><td class="n">${nf(r[1])}g</td></tr>`).join('')}</table>` : ''}<p>재사용률 = 다시 쓴 천 ÷ 원래 옷 전체 천</p><p>환산 기준(추정치): 면 1kg당 물 약 <span class="n">10,000L</span> · 소나무 1그루 연 CO₂ 약 <span class="n">9.8kg</span> 흡수(국립산림과학원)</p></details>` : ''}
+      </section>
+      ${P.tr ? `<p class="trust"><span>${esc(P.tr)}</span></p>` : ''}
+    </div>
+    <div class="perf" aria-hidden="true"></div>
+    <div class="stub"><p class="sh"><span>REWEAR · 리폼 여권</span><span class="st">${esc(P.s || '설계안')}</span></p>
+      <dl class="id"><div><dt>여권 번호</dt><dd class="no">${esc(P.id)}</dd></div><div><dt>발급일</dt><dd>${esc(P.d || '')}</dd></div></dl></div>
+  </article>`;
+  const im = document.getElementById('wearImg');
+  if (im) im.onerror = () => { im.hidden = true; document.getElementById('wearGone').hidden = false; };
+})();
+</script>
+</body>
+</html>
