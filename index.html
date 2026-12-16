@@ -27869,6 +27869,9 @@ body[data-fs="4"] #rwDotKey, body[data-fs="5"] #rwDotKey, body[data-fs="6"] #rwD
 .pp-stub .pp-qr .pp-qrcap { margin: 0 !important; font-size: 12px !important; text-align: left !important; word-break: keep-all; }
 .pp-stub .pp-qr .row { display: flex !important; flex-direction: column; gap: 4px; align-items: stretch; margin: 0 !important; }
 .pp-stub .pp-qr .row .chip { min-height: 32px !important; padding: 0 10px !important; font-size: 12.5px !important; }
+.pp-stub .pp-qr .pp-qrcap, .pp-stub .pp-qr .row { justify-self: center; }   /* 1216: 안내 글과 공개용 저장·복사를 QR 옆 칸 가운데로 */
+.pp-stub .pp-qr .pp-qrcap { text-align: center !important; }
+.pp-stub .pp-qr .row { width: min(100%, 150px); }
 </style>
 <script id="ux-p3-1203-js">
 (() => {
