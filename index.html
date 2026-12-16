@@ -27943,7 +27943,7 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       if (src && src.tagName === 'CANVAS') { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); box.appendChild(c); }
       else if (src) { const i = new Image(); i.src = src.src; box.appendChild(i); } return !!src; }
     /* 1216: 착용 사진을 붙인 여권 페이지 주소 (GitHub Pages의 p.html · #w=압축한 여권 요약 + 사진 주소) */
-    const PASS_PAGE = 'https://wjsgowls1234.github.io/rewear-expo/p.html';
+    const PASS_PAGE = 'https://wjsgowls1234.github.io/rewear-expo/p.html?v=1217c';   /* ?v= : 폰에 남은 예전 페이지를 쓰지 않게 · p.html을 고치면 같이 바꿔요 */
     async function passLink(photo) {
       const P = window.__ppPub; if (!P || !P.id) return '';
       const g = $('#guideBody'), tr = g && g.querySelector('.pp-trust');
@@ -27960,7 +27960,7 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       const o = { ...P, tr: tr ? tr.textContent.trim().slice(0, 60) : '', ph: photo, af, bf, ca: care, e, ts: Date.now() };
       const raw = new TextEncoder().encode(JSON.stringify(o)), b64 = (u8) => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
       let pk = ''; try { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(raw); w.close(); pk = 'z' + b64(new Uint8Array(await new Response(cs.readable).arrayBuffer())); } catch { pk = 'r' + b64(raw); }
-      const base = /github\.io$/.test(location.hostname) ? new URL('p.html', location.href).href : PASS_PAGE;
+      const base = /github\.io$/.test(location.hostname) ? new URL('p.html?v=1217c', location.href).href : PASS_PAGE;
       /* 12-17: 여권 내용은 사진처럼 서버에 잠깐 두고 QR에는 짧은 주소만 (전: 내용을 QR에 다 넣어 너무 촘촘해서 폰 카메라가 못 읽었어요) */
       try { const r = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: pk }), j = await r.json(), id = r.ok && (String(j.url || '').match(/\/s\/([\w-]{6,40})$/) || [])[1]; if (id) return base + '#s=' + id + '&p=' + encodeURIComponent(P.id); } catch { /* 안 되면 예전처럼 내용까지 */ }
       return base + '#w=' + pk;
