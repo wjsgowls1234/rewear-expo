@@ -27039,14 +27039,66 @@ css.textContent = `
 #shopPick .it.no{opacity:.5;cursor:not-allowed}`;
 document.head.appendChild(css);
 
+/* 12-17: 리폼한 내용을 AI에게 그대로 말해 줘요 (스캔한 3D 옷) — 짧은 영어 한두 문장 · 있는 모습만 적어요
+   전에는 자르기 전 길이를 재서 짧은 치마도 '발목까지'라고 했고, 'not pants · trousers' 같은 말이 들어가 오히려 바지로 입혔어요. 프릴·포켓·염색·목선도 말하지 않았어요 */
+function enColor(c) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return ''; const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  if (l > 0.9) return 'white'; if (l < 0.12) return 'black'; if (d < 0.07 || s < 0.1) return l > 0.65 ? 'light gray' : l > 0.35 ? 'gray' : 'charcoal';
+  const h = (60 * (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4)), k = l < 0.32 ? 'dark ' : l > 0.72 ? 'light ' : '';
+  if (h < 14 || h >= 345) return l > 0.7 ? 'pink' : k + 'red'; if (h < 42) return l > 0.75 ? 'cream' : l < 0.45 ? 'brown' : s < 0.45 ? 'beige' : k + 'orange'; if (h < 66) return s < 0.4 || l < 0.35 ? 'olive' : k + 'yellow'; if (h < 165) return l < 0.4 && s < 0.45 ? 'olive green' : k + 'green'; if (h < 195) return k + 'teal'; if (h < 255) return l < 0.28 ? 'navy' : k + 'blue'; if (h < 300) return k + 'purple'; return k + 'pink';
+}
+/* 장식은 앞에 붙은 것만 말해요 (뒤에 붙은 건 앞모습 그림에 안 보여요) */
+const DECO_EN = { heart: 'heart patch', flower: 'daisy patch', star: 'star patch', cherry: 'cherry patch', butterfly: 'butterfly patch', moon: 'moon patch', bolt: 'lightning patch', cloud: 'cloud patch', button: 'button', bow: 'ribbon bow', stud: 'metal stud', pearl: 'pearl trim', tassel: 'tassel', pin: 'safety pin', lace: 'lace trim', pompom: 'pom-pom trim', fringe: 'fringe trim', rickrack: 'rickrack trim', patch: 'fabric patch', pocket: 'patch pocket', gingham: 'gingham patch', initial: 'embroidered patch', brooch: 'brooch', toggle: 'wooden toggle', flappocket: 'flap pocket' };
+function lookOf(Hc, floor) {
+  const E = R.worn(); if (!E.length || E.some((e) => !e.s || !e.s.mx)) return '';   // 템플릿 옷은 예전 설명을 그대로
+  const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]), art = (t) => (/^[aeiou]/i.test(t) ? 'an ' : 'a ') + t, fits = [];
+  const dyed = (e) => { const f = e.s.fab && e.s.fab.body, o = { c: e.it.color, p: e.it.pat || 'solid' }; return f && (String(f.c).toLowerCase() !== String(o.c).toLowerCase() || f.p !== o.p) ? enColor(f.c) : ''; };
+  const decos = (e) => { const by = {}; for (const d of e.s.decos || []) if (d.th == null || Math.cos(d.th) > 0.15) by[d.type] = (by[d.type] || 0) + 1; return Object.entries(by).slice(0, 4).map(([k, n]) => (DECO_EN[k] ? (n > 1 ? `${n} ${DECO_EN[k]}${/h$/.test(DECO_EN[k]) ? 'es' : 's'}` : art(DECO_EN[k])) : '')).filter(Boolean); };
+  const mat = (e) => { const t = String(e.it.fabric || ''); return /데님/.test(t) ? 'denim' : /니트|스웨터/.test(t) ? 'knit' : /가죽/.test(t) ? 'leather' : /저지|면/.test(t) ? 'cotton' : ''; };
+  const say = E.map((e) => { const m = e.s.mx, f = e.s.fab || {}, up = e.it.hemY + (e.kind === 'top' ? m.d : m.pd), ex = [];
+    if (e.kind === 'top') {
+      const sl = (e.it.sleeve || 0) - (m.s || 0), sv = m.sless ? 'sleeveless' : sl < 10 ? 'cap-sleeved' : sl < 24 ? 'short-sleeved' : sl < 34 ? 'three-quarter-sleeved' : 'long-sleeved', r = (up - (m.hb || 0) - (m.hr || 0)) / Hc;
+      if (r > 0.615) fits.push('The top is cropped and ends above the waist, showing a little of the midriff'); if (m.sless) fits.push("The person's arms are bare from the shoulders");
+      if (m.nf > 0 || m.nx > 0 || m.ns > 0) ex.push([m.nf > 4 ? 'a deep round neckline' : m.nx > 3 ? 'a wide boat neckline' : 'a round neckline', 'a deep V-neckline', 'a deep U-shaped neckline', 'a square neckline'][m.ns] || 'a round neckline');
+      if (m.hr) ex.push(art(`${enColor((f.ruffle || {}).c)} gathered ruffle at the hem`.trim())); if (m.hb) ex.push(art(`${enColor((f.band || {}).c)} contrast band at the hem`.trim())); if (m.sr && !m.sless) ex.push('ruffled sleeve cuffs'); if (m.tel) ex.push('an elastic gathered hem'); ex.push(...decos(e));
+      return art([r > 0.615 ? 'cropped' : '', sv, dyed(e), mat(e), 'top'].filter(Boolean).join(' ')) + (ex.length ? ' with ' + list(ex) : ''); }
+    const skirt = !!(m.sk || e.it.skirt), low = up - (m.pb || 0) - (m.pr || 0), r = m.bk ? 0.5 : low / Hc, cm = Math.round(low);
+    if (m.pr) ex.push(art(`wide ${enColor((f.ruffle || {}).c)} gathered ruffle along the hem`.replace(/ +/g, ' '))); if (m.pb) ex.push(art(`${enColor((f.band || {}).c)} contrast band along the hem`.trim())); if (m.pel && !skirt) ex.push('elastic gathered ankle cuffs'); else if (m.ph > 6 && !skirt) ex.push('a tapered narrow leg'); ex.push(...decos(e));
+    if (skirt) { const len = r < 0.09 ? 'ankle-length' : r < 0.24 ? 'midi-length' : r < 0.36 ? 'knee-length' : 'mini'; fits.push('The skirt is one continuous A-line panel that hangs across both legs like a bell, with an unbroken horizontal hem' + (r >= 0.09 ? `; ${r < 0.24 ? 'the shins and ankles' : r < 0.36 ? 'the knees and bare lower legs' : 'the bare thighs and legs'} show below it` : ''));
+      return art([len, dyed(e), mat(e), 'A-line skirt'].filter(Boolean).join(' ')) + (ex.length ? ' with ' + list(ex) : ''); }
+    const len = r < 0.07 ? 'full-length' : r < 0.14 ? 'ankle-length' : r < 0.24 ? 'cropped mid-calf' : r < 0.36 ? 'knee-length' : 'short', noun = r < 0.3 ? 'pants' : 'shorts';
+    if (r >= 0.07) fits.push(`The ${noun} end ${r < 0.14 ? 'at the ankles' : r < 0.24 ? 'at mid-calf' : r < 0.3 ? 'just below the knees' : r < 0.36 ? 'at the knees' : 'at mid-thigh'}, with bare legs below`);
+    return [len, dyed(e), mat(e), noun].filter(Boolean).join(' ') + (ex.length ? ' with ' + list(ex) : ''); });
+  return `${list(say).replace(/^a /, 'a ')}, exactly as shown in the reference image. ${fits.slice(0, 3).join('. ')}${fits.length ? '. ' : ''}Keep the colors, patterns and details of the reference image`.slice(0, 640);
+}
+
 /* ---------------- 지금 입힌 옷을 정면 이미지로 ---------------- */
+/* 12-17: 바지를 치마로 바꾸면 참고 그림에 옛 바지 다리의 명암(밝은 다리 두 줄 · 어두운 가운데)이 남아 AI가 바지로 봤어요
+   → 가랑이 아래 큰 명암만 지우고 한 장으로 이어진 천으로 · 원단 색과 잔 무늬는 그대로 · y0~y1 사이에서 천천히 섞기 · y2 = 원단 끝 (프릴은 안 건드림) */
+function skirtPic(g, W, H, y0, y1, y2, trim, yh) {
+  y0 = Math.max(0, y0); y2 = Math.min(H - 1, y2); if (y2 - y0 < 30) return; const I = g.getImageData(0, 0, W, H), d = I.data, N = y2 - y0 + 1, L = new Float32Array(N), Rr = new Float32Array(N), bgd = (k) => Math.min(d[k], d[k + 1], d[k + 2]) > 247;
+  const med = [[], [], []]; let last = -1;
+  for (let j = 0; j < N; j++) { let a = W, b = -1; for (let x = 0; x < W; x++) if (!bgd(4 * ((y0 + j) * W + x))) { if (x < a) a = x; b = x; } if (b - a < 20) { L[j] = NaN; continue; } L[j] = a; Rr[j] = b; last = j; for (let x = a + 3; x < b - 2; x += 3) { const k = 4 * ((y0 + j) * W + x); if (!bgd(k)) for (let q = 0; q < 3; q++) med[q].push(d[k + q]); } }
+  if (last < 30 || med[0].length < 200) return; const M = med.map((v) => { v.sort((a, b) => a - b); return v[v.length >> 1]; });
+  if (trim) { const far = (x, y) => { const k = 4 * (y * W + x); return Math.abs(d[k] - M[0]) + Math.abs(d[k + 1] - M[1]) + Math.abs(d[k + 2] - M[2]) > 210; }; for (let j = Math.max(0, yh - y0); j <= last; j++) { let n = 0, t = 0; for (let x = Math.round(L[j]); x <= Rr[j]; x += 4) { t++; if (far(x, y0 + j)) n++; } if (n > t * 0.12) { last = j - 1; break; } } }   // 프릴·덧단이 시작되는 줄에서 멈춰요
+  /* 옆선: 위 폭과 아래 폭을 잇는 매끈한 선 (들쭉날쭉한 가장자리 정리) */
+  const sm = (A, j) => { let s = 0, n = 0; for (let i = Math.max(0, j - 14); i <= Math.min(last - 3, j + 14); i++) if (A[i] === A[i]) { s += A[i]; n++; } return n ? s / n : NaN; };
+  const src = new Uint8ClampedArray(d), S = 22, row = new Float32Array(W + 1);
+  for (let j = 0; j <= last; j++) { const y = y0 + j, a = Math.round(sm(L, j)), b = Math.round(sm(Rr, j)); if (!(b > a)) continue; const w = Math.min(1, Math.max(0, (y - y0) / Math.max(1, y1 - y0)));
+    const cnt = new Float32Array(W + 1); for (let x = 0; x < W; x++) { const k = 4 * (y * W + x), in1 = Math.min(src[k], src[k + 1], src[k + 2]) <= 247; row[x + 1] = row[x] + (in1 ? src[k] + src[k + 1] + src[k + 2] : 0); cnt[x + 1] = cnt[x] + (in1 ? 1 : 0); }
+    for (let x = 0; x < W; x++) { const k = 4 * (y * W + x), was = Math.min(src[k], src[k + 1], src[k + 2]) <= 247; if (x < a || x > b) { if (was && w > 0.6) { d[k] = d[k + 1] = d[k + 2] = 255; } continue; } if (!was && w < 0.6) continue;
+      const i0 = Math.max(0, x - S), i1 = Math.min(W, x + S + 1), n = cnt[i1] - cnt[i0], avg = n ? (row[i1] - row[i0]) / n : 1, tex = was && avg > 20 ? Math.min(1.06, Math.max(0.95, (src[k] + src[k + 1] + src[k + 2]) / avg)) : 1;
+      const u = (2 * x - a - b) / (b - a), v = (y - y0) / N, sh = (1.1 - 0.24 * u * u * u * u) * (1 + 0.07 * v * Math.cos(u * 15 + 0.6)), f = tex * sh;   // 가운데가 밝고 옆이 어두운 한 덩어리 + 아래로 갈수록 잔잔한 주름
+      for (let q = 0; q < 3; q++) { const t = Math.min(250, M[q] * f); d[k + q] = was ? src[k + q] + (t - src[k + q]) * w : t; } } }
+  g.putImageData(I, 0, 0);
+}
 function renderWorn() {
   const { THREE, scene } = window.__RWX, groups = R.worn().map((e) => e.group);
   if (!groups.length) return null;
   /* 12-14: 옷만 찍은 사진은 7부 바지도 꽉 차서 기장을 알 수 없어요 → 몸 대비 밑단 높이를 재서 설명 문장에 넣어요
      (마네킹에 입혀 찍어 봤더니 AI가 마네킹 팔다리를 흰 옷으로 그려서 뺐어요) */
-  const body = window.__RWX.bodyMesh, inG = (o) => { for (let n = o; n; n = n.parent) if (groups.includes(n)) return true; return false; }, hid = [];
-  scene.traverse((o) => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return; const keep = inG(o) && !(o.userData && (o.userData.handle || o.userData.ring)); if (!keep && o.visible) { hid.push(o); o.visible = false; } });
+  const body = window.__RWX.bodyMesh, inG = (o) => { for (let n = o; n; n = n.parent) if (groups.includes(n)) return true; return false; }, hid = [], dec = [];   // dec = 장식 (옷 묶음 밖에 있어서 전에는 AI 참고 그림에서 빠졌어요)
+  scene.traverse((o) => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite)) return; const deco = !!(o.userData && o.userData.deco), keep = (deco || inG(o)) && !(o.userData && (o.userData.handle || o.userData.ring)); if (deco && o.visible) dec.push(o); if (!keep && o.visible) { hid.push(o); o.visible = false; } });
   scene.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(body), box = new THREE.Box3(); groups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.visible) box.expandByObject(o); }));
   const bot = R.S.bottom ? new THREE.Box3() : null;   // worn() = [상의, 하의] → 하의가 있으면 마지막
   if (bot) R.worn().slice(-1)[0].group.traverse((o) => { if (o.isMesh && o.visible) bot.expandByObject(o); });
@@ -27054,8 +27106,12 @@ function renderWorn() {
   const cam = new THREE.OrthographicCamera(-half * W / H, half * W / H, half, -half, 0.1, 10000); cam.position.set(c.x, c.y, c.z + 1000); cam.lookAt(c);
   const bg = scene.background; scene.background = new THREE.Color(0xffffff);
   const L1 = new THREE.DirectionalLight(0xffffff, 1.2); L1.position.set(c.x, c.y + 200, c.z + 800); const L2 = new THREE.AmbientLight(0xffffff, 0.6); scene.add(L1, L2);
-  const rd = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, H); rd.render(scene, cam);
+  const rd = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); rd.setSize(W, H); dec.forEach((o) => { o.visible = false; }); rd.render(scene, cam);
   const t = document.createElement('canvas'); t.width = W; t.height = H; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(rd.domElement, 0, 0);
+  const base = dec.length ? g.getImageData(0, 0, W, H) : null;
+  try { const e = R.worn().slice(-1)[0], m = e && e.s && e.s.mx; if (e && e.kind !== 'top' && m && m.sk && !m.bk) { const py = (y) => Math.round((c.y + half - y) / (2 * half) * H), hm = e.it.hemY + m.pd, cr = Math.max(bb.min.y + (bb.max.y - bb.min.y) * 0.47, hm + 9); skirtPic(g, W, H, py(cr + 7), py(cr - 3), m.pr || m.pb ? py(hm - 4) : H - 1, !!(m.pr || m.pb), py(hm + 1)); } } catch (e) { console.warn('치마 그림', e); }
+  if (base) { dec.forEach((o) => { o.visible = true; }); rd.render(scene, cam); const q = document.createElement('canvas'); q.width = W; q.height = H; const qg = q.getContext('2d'); qg.drawImage(rd.domElement, 0, 0); const A = qg.getImageData(0, 0, W, H), a = A.data, b = base.data, I = g.getImageData(0, 0, W, H), i = I.data;
+    for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 14) { i[k] = a[k]; i[k + 1] = a[k + 1]; i[k + 2] = a[k + 2]; } g.putImageData(I, 0, 0); }
   const d = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = 4 * (y * W + x); if (Math.min(d[k], d[k + 1], d[k + 2]) < 240) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
   rd.dispose(); rd.forceContextLoss?.(); scene.remove(L1, L2); scene.background = bg; hid.forEach((o) => { o.visible = true; });
@@ -27071,8 +27127,9 @@ function renderWorn() {
   { const be = bot ? R.worn().slice(-1)[0] : null, sk = be && be.kind !== 'top' && ((be.s && be.s.mx && be.s.mx.sk) || (be.it && be.it.skirt));
     if (sk && bot && !bot.isEmpty()) { const r = (bot.min.y - bb.min.y) / (bb.max.y - bb.min.y), Hc = bb.max.y - bb.min.y, up = Math.round(bot.min.y - bb.min.y), conv = be.s && be.s.mx && be.s.mx.sk;
       const len = r < 0.12 ? 'ankle-length maxi' : r < 0.22 ? 'midi (mid-calf)' : r < 0.31 ? 'just-below-the-knee' : r < 0.38 ? 'knee-length' : 'mini (mid-thigh)';
-      desc = `The lower body garment is a ${len} A-line SKIRT, not pants and not shorts: one single tube of fabric around both legs with no separate leg openings${conv ? ', remade from the trousers in the reference image by opening the inseams and adding triangular fabric inserts at the front and back center' : ''}. The skirt hem sits about ${up} cm above the floor on a ${Math.round(Hc)} cm tall person, so both legs are bare below the hem. Keep the same fabric color and texture`; } }
-  return { canvas: out, kind, title, desc };
+      desc = `The lower body garment is a ${len} A-line skirt: one continuous panel of fabric that hangs across both legs like a bell, with an unbroken horizontal hem. The skirt hem sits about ${up} cm above the floor on a ${Math.round(Hc)} cm tall person, so both legs are bare below the hem. Keep the same fabric color and texture`; } }
+  let look = ''; try { look = lookOf(bb.max.y - bb.min.y, bb.min.y); } catch (e) { console.warn('옷 설명', e); }
+  return { canvas: out, kind, title, desc, look };
 }
 const REGION = { top: 'the upper body garment', bottom: 'the lower body garment', dress: 'the outfit', outfit: 'the outfit' };
 const KEEP = '. Keep the person\'s real body shape, height and proportions unchanged';
@@ -27158,7 +27215,7 @@ async function wearEditor() {
   edSig = sigOf(); const blob = await toBlob(r.canvas), thumb = URL.createObjectURL(blob);
   $('#dkEdImg').src = thumb; $('#dkEdTitle').textContent = '편집기 · ' + r.title;
   await wear({ file: new File([blob], 'editor.jpg', { type: 'image/jpeg' }), label: '편집기 · ' + r.title + ' ' + new Date().toTimeString().slice(0, 8), thumb, editor: true,
-    prompt: `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims${r.desc ? '. ' + r.desc : ''}` });
+    prompt: r.look ? `Substitute ${REGION[r.kind]} with ${r.look}` : `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims${r.desc ? '. ' + r.desc : ''}` });
   return true;
 }
 $('#dkEdUse').onclick = wearEditor;
@@ -27472,10 +27529,10 @@ async function openFit() {
   const r = renderWorn();
   if (!r) { $('#ftSt').textContent = '편집기에서 옷을 먼저 입혀 주세요'; return; }
   const b = await toBlob(r.canvas), thumb = URL.createObjectURL(b);
-  const prompt = `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims${r.desc ? '. ' + r.desc : ''}`;
+  const base0 = `Substitute ${REGION[r.kind]} with the garment in the reference image, keeping its exact length, sleeve length, colors, patterns and trims`, prompt = r.look ? `Substitute ${REGION[r.kind]} with ${r.look}` : base0 + (r.desc ? '. ' + r.desc : '');
   F.now = { file: new File([b], 'after.jpg', { type: 'image/jpeg' }), label: '리폼 후 · ' + r.title, thumb, prompt };
   const o0 = ORIG[keyOf()], o = o0 && o0.file ? o0 : null;
-  F.orig = o ? { file: o.file, label: '리폼 전 · ' + o.title, thumb: o.thumb, prompt } : null;
+  F.orig = o ? { file: o.file, label: '리폼 전 · ' + o.title, thumb: o.thumb, prompt: base0 } : null;
   $('#ftNewImg').src = thumb; $('#ftOrigImg').src = o ? o.thumb : thumb;
   F.el.querySelector('[data-v=orig]').disabled = !o; $('#ftAuto').disabled = !o; $('#ftAuto').checked = !!o;
   ftPick('new'); edSig = sigOf();
@@ -27504,7 +27561,7 @@ $('#ftGo').onclick = async () => {
 $('#ftX').onclick = () => { stopLive(); F.el.hidden = true; };
 /* 12-17: 입어 보는 동안 소리(시작 · 끝나기 5초 전부터 째깍 · 끝)와 녹화 — 영상은 이 화면에만 두고 '영상 저장'을 눌러야 파일로 남아요 · 다음 사람이 시작하면 지워요 */
 const LV = { on: false, sec: 99, rec: null, cv: null, blob: null, ext: 'webm', clip: null };
-window.__ftClip = () => LV.clip;   // 여권에 붙일 작은 영상 (약 2MB · 소리 없음 · iPhone도 되는 mp4일 때만)
+window.__ftClip = () => LV.clip; window.__look = () => { const r = renderWorn(); return r && { p: F.now ? F.now.prompt : '', look: r.look, img: r.canvas.toDataURL('image/jpeg', 0.9) }; };   // 여권에 붙일 작은 영상 (약 2MB · 소리 없음 · iPhone도 되는 mp4일 때만)
 $('#ftVid').insertAdjacentHTML('beforeend', '<span id="ftRec" hidden><i></i>녹화 중</span><button id="ftRecSave" type="button" hidden>녹화 영상 저장</button>');
 document.head.insertAdjacentHTML('beforeend', '<style>#ftRec,#ftRecSave{position:absolute;left:16px;bottom:16px;z-index:6;border-radius:999px;font-family:inherit;font-size:15px;line-height:1;font-weight:700}#ftRec{left:auto;right:16px;display:flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(13,17,32,.72);color:#fff}#ftRec i{width:11px;height:11px;border-radius:50%;background:#ff4d4d;animation:ftRecB 1s infinite}#ftRecSave{border:0;padding:13px 20px;background:#fbf9f4;color:#1f2f52;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)}#ftRecSave:hover{background:#e7b765}#ftRec[hidden],#ftRecSave[hidden]{display:none}@keyframes ftRecB{50%{opacity:.25}}</style>');
 const lvBeep = (k) => { try { window.__beep?.[k](); } catch { /* 소리를 못 내는 기기 */ } };
