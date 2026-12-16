@@ -19033,7 +19033,7 @@ function renderScan() {
       </div>
       <div class="sc-pg"${SC.infoPage ? '' : ' inert'}>
       ${live || CFG.artifact ? `<div class="g-actions sc-go"><button class="big" id="scCam">카메라로 촬영하기</button>${!live || window.matchMedia('(pointer:coarse)').matches ? '' : '<button class="big ghost" id="scPhone" type="button">휴대폰으로 찍기</button>'}<label class="big ghost filebtn" for="scFile">찍어 둔 영상 고르기</label>${body ? '<label class="big ghost filebtn" for="scAvFile">스캔한 아바타 불러오기</label><input type="file" id="scAvFile" accept=".json,.js,application/json,text/javascript" hidden>' : ''}
-      <input type="file" id="scFile" accept="video/*" hidden></div>${live && !window.REWEAR_SCAN ? scSrvBoxHTML(false) : ''}` : srvBox}
+      <input type="file" id="scFile" accept="video/*" hidden></div>${live && !window.REWEAR_SCAN ? scSrvBoxHTML(false) : ''}` : `${body ? `<div class="g-actions sc-go"><label class="big filebtn" for="scAvFile">스캔한 아바타 불러오기</label><input type="file" id="scAvFile" accept=".json,.js,application/json,text/javascript" hidden></div>` : ''}${srvBox}`}
       ${''}
     </div></div></div><aside class="sc-tips"><h3>이렇게 찍어요</h3><ul class="sc-icons">
       ${body ? `<li><svg viewBox="0 0 24 24"><path d="M8 3h8l1 6-2 12h-2l-1-9-1 9H9L7 9z"/></svg><b>몸에 붙는 옷</b><small>몸의 선이 드러나야 치수가 정확해요</small></li>` : `<li><svg viewBox="0 0 24 24"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c-1 2-2 3-4 3S9 5 8 3z"/></svg><b>리폼할 옷 입기</b><small>겉옷과 가방은 벗고 찍어요</small></li>`}
