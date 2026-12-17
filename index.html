@@ -1370,7 +1370,7 @@ label.big{display:inline-flex;align-items:center;justify-content:center;box-sizi
 #splitTags{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:1fr 1fr}#splitTags[data-dir=h]{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#splitTags[data-dir=h]::after{left:0;right:0;top:50%;bottom:auto;width:auto;height:4px;margin:-2px 0 0}#splitTags[data-dir=h]::before{width:auto;right:0;bottom:50%}#splitTags[data-dir=h] span{margin-top:52px}
 #splitTags span{align-self:start;justify-self:center;margin-top:64px;background:var(--ink);color:var(--panel);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600}
 #splitTags span:first-child{background:var(--panel);color:var(--ink);border:1px solid var(--line)}#splitTags::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--ink);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 12px rgba(0,0,0,.25)}   /* a solid bar between 수정 전 | 수정 중 */
-#splitTags::before{content:'';position:absolute;left:0;top:0;bottom:0;width:50%;background:rgba(120,128,138,.12)}   /* the 수정 전 half sits on a faintly grey ground */
+#splitTags::before{content:'';position:absolute;left:0;top:0;bottom:0;width:50%;background:none}   /* the 수정 전 half sits on a faintly grey ground */
 .feas{display:grid;gap:6px}.fw{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
 .fw b{font-size:12px;padding:2px 8px;border-radius:999px;color:var(--panel);background:var(--warn);white-space:nowrap}.fw.bad b{background:var(--bad)}.fw.bad{border-color:var(--bad)}
 .fw span{font-size:13.5px;line-height:1.5}.fw small{display:block;color:var(--muted);font-size:12.5px}.fw em{font-style:normal;font-weight:600}
@@ -13556,8 +13556,8 @@ let MESHCORE = null;   // { core, ready, groups: { top, pants }, eng: { top, pan
 //   (다른 기기에서 그 아바타를 열면 몸만 오고 3D 옷은 없어요 · 다시 불러오면 돼요)
 function rwmIdb() { return new Promise((ok, no) => { const r = indexedDB.open('rewear-mesh', 1); r.onupgradeneeded = () => r.result.createObjectStore('blobs'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function rwmIdbGet(k) { const db = await rwmIdb(); return new Promise((ok, no) => { const q = db.transaction('blobs').objectStore('blobs').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); }); }
-async function rwmStore(md) {   // → D.mesh 로 쓸 { shift, idb }
-  const key = 'scan-' + Date.now().toString(36), db = await rwmIdb();
+async function rwmStore(md, fix) {   // → D.mesh 로 쓸 { shift, idb }
+  const key = fix || 'scan-' + Date.now().toString(36), db = await rwmIdb();
   await new Promise((ok, no) => { const tx = db.transaction('blobs', 'readwrite'), st = tx.objectStore('blobs');
     for (const [id, b64] of Object.entries(md.blobs || {})) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); st.put(u8.buffer, key + ':' + id); }
     tx.oncomplete = ok; tx.onerror = () => no(tx.error); });
@@ -14309,9 +14309,9 @@ function welcomeBare(on) {                      // the start screen shows the bo
   try { bodyMesh.visible = (!on || wlAvShown()) && VIEW.body; } catch { /* not ready */ }   // v3: the start screen is empty until an avatar is picked
   try { floor.visible = !on || wlAvShown(); controls.enableZoom = !on; } catch { /* not ready */ }   // 1026: 빈 시작 화면에 바닥 그림자만 남지 않게, 시작 화면에서 휠이 3D를 확대하지 않게
 }
-function bodyBasis() { let k = null; try { k = sessionStorage.getItem('rewear.wl.avk'); } catch { /* storage unavailable */ } if (k === 'sample') return '샘플 아바타'; let ss = null; try { ss = scanState(); } catch { /* not ready */ } return ss && (ss.ownBody || ss.tester) || window.REWEAR_AVATAR ? '영상 스캔' : '샘플 아바타'; }   // 1119: 설계서 · DPP의 몸 출처 (전: 샘플 아바타도 늘 '영상 스캔'으로 적힘)
-function wlAvOwner() { const n = wlAvLabel(); return n === '내 아바타' || n === '샘플 아바타' ? n : `${n}님의 아바타`; }   // 1216: 첫 화면 카드는 '이름님의 아바타'로 보여요
-function wlAvLabel() { let k = null; try { k = sessionStorage.getItem('rewear.wl.avk'); } catch { /* storage unavailable */ } if (k === 'sample') return '샘플 아바타'; const A = window.REWEAR_AVATAR; if (!A) return '내 아바타'; let m = null; try { m = (WD_MINE_AV || []).find((x) => x.id === A.id); } catch { /* 목록이 아직 없어요 */ } return (m && m.name && String(m.name).trim()) || (A.name && String(A.name).trim()) || '내 아바타'; }   // 설정한 아바타 이름   // earlier work or an own avatar = 내 아바타; the sample only when picked as such
+function bodyBasis() { let k = null; try { k = sessionStorage.getItem('rewear.wl.avk'); } catch { /* storage unavailable */ } if (k === 'sample' || (window.REWEAR_AVATAR && window.REWEAR_AVATAR.owner === 'sample')) return '샘플 아바타'; let ss = null; try { ss = scanState(); } catch { /* not ready */ } return ss && (ss.ownBody || ss.tester) || window.REWEAR_AVATAR ? '영상 스캔' : '샘플 아바타'; }   // 1119: 설계서 · DPP의 몸 출처 (전: 샘플 아바타도 늘 '영상 스캔'으로 적힘)
+function wlAvOwner() { const n = wlAvLabel(); return n === '내 아바타' || n.startsWith('샘플 아바타') ? n : `${n}님의 아바타`; }   // 1216: 첫 화면 카드는 '이름님의 아바타'로 보여요
+function wlAvLabel() { let k = null; try { k = sessionStorage.getItem('rewear.wl.avk'); } catch { /* storage unavailable */ } const A = window.REWEAR_AVATAR; if (A && A.owner === 'sample') return A.name; if (k === 'sample') return '샘플 아바타'; if (!A) return '내 아바타'; let m = null; try { m = (WD_MINE_AV || []).find((x) => x.id === A.id); } catch { /* 목록이 아직 없어요 */ } return (m && m.name && String(m.name).trim()) || (A.name && String(A.name).trim()) || '내 아바타'; }   // 설정한 아바타 이름   // earlier work or an own avatar = 내 아바타; the sample only when picked as such
 function wlAvShown() { try { return sessionStorage.getItem('rewear.wl.av') === '1'; } catch { return !!window.__wlAv; } }
 function wlAvSet(on) { window.__wlAv = !!on; try { if (on) sessionStorage.setItem('rewear.wl.av', '1'); else sessionStorage.removeItem('rewear.wl.av'); } catch { /* storage unavailable */ } if (document.body.classList.contains('welcoming')) welcomeBare(true); }
 function wlAvHold(on) { window.__wlHold = !!on; try { if (on) sessionStorage.setItem('rewear.wl.hold', '1'); else sessionStorage.removeItem('rewear.wl.hold'); } catch { /* storage unavailable */ } }   // the person put the avatar away (× or 새 아바타): don't bring it back on its own
@@ -18681,6 +18681,7 @@ $('#flowBody').addEventListener('click', (e) => {
   if (a !== 'del') FL.delAsk = null;
   if (a === 'del') { if (FL.delAsk !== id) { FL.delAsk = id; flRender(); return; } FL.delAsk = null; flDeleteItem(id); flRender(); return; }
   if (a === 'scanbody' || a === 'scangar') { openScan(a === 'scanbody' ? 'body' : 'garment'); return; }
+  if (a === 'sample' && !AV_NOW) { wlSample('woman'); return; }
   if (a === 'sample') { FL.scanOk = true; FL.sample = true; flLog('스캔', '스캔 없이 샘플 몸·옷으로 진행'); }
   else if (a === 'slot') { S[b.dataset.slot] = id || null; EDIT = ENG[S.top] || ENG[S.bottom] || EDIT; }
   else if (a === 'tuck') { S.tuck = b.dataset.v === '1'; }
@@ -19416,12 +19417,12 @@ const WL_ICON = {
 };
 function wlAvList() {                             // 내 아바타 목록: 계정에 저장된 아바타 + 지금 열린 아바타 (옷장처럼)
   const cur = AV_NOW ? AV_NOW.id : null, L = (WD_MINE_AV || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map((a) => ({ ...a, cur: a.id === cur }));
-  if (AV_NOW && !L.some((a) => a.cur)) { const B = D.body; L.unshift({ id: AV_NOW.id, name: AV_NOW.name, date: AV_NOW.date, height: B.height, bust: B.bust, waist: B.waist, hip: B.hip, cur: true }); }
+  if (AV_NOW && AV_NOW.owner !== 'sample' && !L.some((a) => a.cur)) { const B = D.body; L.unshift({ id: AV_NOW.id, name: AV_NOW.name, date: AV_NOW.date, height: B.height, bust: B.bust, waist: B.waist, hip: B.hip, cur: true }); }
   return L;
 }
 function wlAvListHTML(mine) {
   let L = []; try { L = wlAvList(); } catch { /* 목록이 아직 준비되지 않았어요 */ } const num = (v) => (isFinite(v) ? Math.round(v) : '–');
-  if (!L.length) return mine ? `<button type="button" role="menuitem" data-av="mine">${WL_ICON.me}<span><b>내 아바타</b><small>${escapeHTML(mine)}</small></span></button>` : '';
+  if (!L.length) return mine && !(AV_NOW && AV_NOW.owner === 'sample') ? `<button type="button" role="menuitem" data-av="mine">${WL_ICON.me}<span><b>내 아바타</b><small>${escapeHTML(mine)}</small></span></button>` : '';
   return `<div class="wl-avlist" role="group" aria-label="내 아바타 ${L.length}개"><p class="wl-avlh">내 아바타 <span>${L.length}</span></p>${L.map((a) => { const th = a.thumb || wlAvThumbs()[a.id]; const ask = wlAvDel.ask === a.id, nm = escapeHTML(a.name || '내 아바타'), when = wlAvWhen(a.date);
       if (wlAvRen.id === a.id) { const ed = document.querySelector('#wlAvName'); return `<div class="wl-avrow edit"><div class="wl-avedit"><i class="wl-avimg">${th ? `<img src="${th}" alt="">` : WL_ICON.me}</i><input id="wlAvName" maxlength="30" value="${ed ? escapeHTML(ed.value) : nm}" aria-label="아바타 이름"><button type="button" class="tbtn primary" data-avsave="${escapeHTML(a.id)}">저장</button><button type="button" class="tbtn" data-avcancel>취소</button></div></div>`; }
       return `<div class="wl-avrow"><button type="button" role="menuitem" data-avl="${escapeHTML(a.id)}" class="${a.cur ? 'on' : ''}"><i class="wl-avimg">${th ? `<img src="${th}" alt="">` : WL_ICON.me}</i><span><b>${nm}${a.cur ? ' <em>지금</em>' : ''}</b><small>키 ${num(a.height)} · 가슴 ${num(a.bust)} · 허리 ${num(a.waist)} · 엉덩이 ${num(a.hip)}</small>${when ? `<small class="wl-avdate">만든 날 ${when}</small>` : ''}</span></button><button type="button" class="wl-avren" data-avren="${escapeHTML(a.id)}" aria-label="${nm} 이름 바꾸기" title="이름 바꾸기">✎</button><button type="button" class="wl-avdel ${ask ? 'ask' : ''}" data-avdel="${escapeHTML(a.id)}" aria-label="${escapeHTML(a.name || '내 아바타')} 삭제" title="아바타 삭제">${ask ? '삭제할까요?' : '×'}</button></div>`; }).join('')}</div>`;
@@ -19465,6 +19466,20 @@ async function wlAvOpen(id) {
   const st = await wdDB(); if (!st) { toast('이 아바타를 불러올 수 없어요'); return; }
   avOpen(st.mine, a, st.uid);
 }
+// 12-17: 샘플 아바타 = 영상 스캔 두 벌 (여자 samples/woman.json · 남자 samples/man.json). 예전 샘플 몸은 더 이상 고르지 않아요
+const WL_SAMPLES = { woman: { id: 'av-mxqyh5us', name: '샘플 아바타 (여자)' }, man: { id: 'av-mxr88znp', name: '샘플 아바타 (남자)' } };
+async function wlSample(key) {
+  const S0 = WL_SAMPLES[key]; if (wlSample.busy) return; try { sessionStorage.removeItem('rewear.wl.avk'); } catch { /* storage unavailable */ }
+  if (AV_NOW && AV_NOW.id === S0.id && AV_NOW.owner === 'sample') { wlAvHold(false); wlAvSet(true); wlArea(); wlSteps(); return; }
+  wlSample.busy = true; toast(`${S0.name}를 불러오는 중…`);
+  try {
+    const q = await fetch(`samples/${key}.json`); if (!q.ok) throw new Error(key + ' ' + q.status); const j = await q.json();
+    const data = Object.fromEntries([...AV_KEYS, 'items'].filter((k) => j[k] !== undefined).map((k) => [k, j[k]]));
+    const it = j.scanPants && scanPantsItem(j.scanPants, data.body); if (it) { it.mesh = j.scanPants.mesh; data.items = { ...data.items, scan_pants: it }; }
+    data.mesh = await rwmStore(j.meshData, 'sample-' + key);
+    avUse({ ...S0, date: '2026-12-17T00:00:00.000Z', data }, 'sample');
+  } catch (e) { console.warn('샘플 아바타', e); toast('샘플 아바타를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요'); } finally { wlSample.busy = false; }
+}
 function wlMine() { const SS = scanState(); return AV_NOW ? AV_NOW.name : SS.ownBody ? '내 몸 스캔' : SS.tester ? SS.tester.name : null; }   // the avatar this page has loaded, when it is not the sample
 function wlArea(menu) {
   const A = $('#wlArea'); if (!A) return; const av = wlAvShown(), mine = wlMine();
@@ -19473,13 +19488,14 @@ function wlArea(menu) {
     A.innerHTML = `<div class="wl-avmenu" role="menu" aria-label="아바타 고르기"><div class="wl-avmh"><b>아바타 고르기</b><button class="wl-x" id="wlAvX" type="button" aria-label="닫기">×</button></div>
       ${wlAvListHTML(mine)}
       <button type="button" role="menuitem" data-av="new">${WL_ICON.new}<span><b>새 아바타 만들기</b><small>영상 한 번으로 몸과 입은 옷 스캔</small></span></button>
-      <button type="button" role="menuitem" data-av="sample">${WL_ICON.sample}<span><b>샘플 아바타</b><small>바로 체험해 보기</small></span></button>
+      <button type="button" role="menuitem" data-av="sample">${WL_ICON.sample}<span><b>샘플 아바타 · 여자</b><small>키 150cm · 블랙 니트 + 연청 청바지</small></span></button>
+      <button type="button" role="menuitem" data-av="sampleman">${WL_ICON.sample}<span><b>샘플 아바타 · 남자</b><small>키 177cm · 그레이 후드티 + 브라운 트레이닝 바지</small></span></button>
       <input type="file" id="wlAvFile" accept=".json,.js,application/json,text/javascript" hidden></div>`;
     const pick = wlArea.pick = (k) => {
       if (k === 'mine') { wlAvHold(false); wlAvSet(true); try { sessionStorage.removeItem('rewear.wl.avk'); } catch { /* storage unavailable */ } wlArea(); wlSteps(); }
       else if (k === 'new') { wlAvSet(false); wlAvHold(true); wlArea(); wlSteps(); wlScanPanel(); }   // closing the scan without a body goes back to the start screen
       else if (k === 'file') $('#wlAvFile').click();
-      else if (k === 'sample') { wlAvHold(false); wlAvSet(true); try { sessionStorage.setItem('rewear.wl.avk', 'sample'); } catch { /* storage unavailable */ } if (mine && AV_NOW) avSample(); else if (mine) { toast('이 페이지는 스캔한 몸으로 열렸어요 · 샘플은 claude.ai 링크나 파일에서 볼 수 있어요'); wlArea(); wlSteps(); } else { wlArea(); wlSteps(); } }
+      else if (k === 'sample') wlSample('woman'); else if (k === 'sampleman') wlSample('man');
     };
     A.querySelectorAll('[data-av]').forEach((b) => (b.onclick = () => pick(b.dataset.av)));
     A.querySelectorAll('[data-avl]').forEach((b) => (b.onclick = () => wlAvOpen(b.dataset.avl))); A.querySelectorAll('[data-avdel]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); wlAvDel(b.dataset.avdel); })); wlAvBindMore(A); try { wlAvThumbNow(); } catch { /* not ready */ }
@@ -23161,7 +23177,7 @@ function avUse(av, owner) {                      // keep it in this browser and 
   asSave(); toast(`${av.name} 아바타로 다시 여는 중…`); setTimeout(() => location.reload(), 500);
 }
 { const _avUseWL = avUse; avUse = function (...a) { wlAvHold(false); wlAvSet(true); try { sessionStorage.setItem('rewear.wl.keepav', '1'); sessionStorage.setItem('rw-from-main', 'start'); } catch { /* storage unavailable */ } return _avUseWL(...a); }; }
-function avSample() { try { localStorage.removeItem(AVKEY); } catch { /* fine */ } asSave(); toast('샘플 아바타로 다시 여는 중…'); setTimeout(() => location.reload(), 400); }
+function avSample() { wlSample('woman'); }   // 12-17: 예전 샘플 몸 대신 여자 샘플
 function avExport() {
   const nm = AV_NOW ? AV_NOW.name : (window.REWEAR_SCAN && window.REWEAR_SCAN.own ? '내 스캔' : '샘플');
   const B = D.body, file = { schema: 'rewear-avatar-v1', name: nm, date: new Date().toISOString(), data: avPick() };
@@ -29499,7 +29515,7 @@ html body #rwFit .ft-bar #ftX{justify-self:start!important;margin:0!important}
     var n = 0, t = setInterval(function () {
       if (++n > 60) return clearInterval(t);
       var plus = document.getElementById('wlPlus'); if (!plus || !plus.offsetParent) return;
-      var pick = function () { return [].slice.call(document.querySelectorAll('button')).filter(function (b) { return b.offsetParent && /샘플 아바타/.test(b.textContent); }).pop(); };
+      var pick = function () { return [].slice.call(document.querySelectorAll('button')).filter(function (b) { return b.offsetParent && /샘플 아바타 · 여자/.test(b.textContent); }).pop(); };
       var b = pick(); if (!b) { plus.click(); b = pick(); }
       if (b) { clearInterval(t); b.click(); }
     }, 500);
