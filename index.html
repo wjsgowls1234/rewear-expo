@@ -20582,16 +20582,16 @@ const UPC_T = {
     notions: (p) => [['얇은 접착심 (선택)', `${p.W + 2} × ${p.H + 4}cm × 2`]] },
   // 12-16 (혜진 레퍼런스 영상): 청바지 통째로 만드는 삼각 숄더백 — 다리를 펼쳐 이은 긴 네모를 1/3씩 엇갈려 접어 옆선 둘만 박으면(아즈마 접기)
   //   위가 V로 열리고 양 모서리가 뾰족한 가방이 돼요. 바지면 원래 허리밴드를 단추째 끈으로 다시 써요(단추로 채움). 다른 옷이면 끈을 잘라 만들어요.
-  azuma: { n: '데님 삼각 숄더백', icon: '👜', params: [['W', '가방 폭', 36, 26, 50], ['S', '끈 길이', 75, 50, 110]],
-    pieces: (p) => [{ label: '몸판 (1:3 긴 네모)', w: p.W + 2, h: p.W * 3 + 2, n: 1, grain: 'v' }, ...(upcPants() ? [] : [{ label: '끈', w: p.S + 2, h: 8, n: 1, grain: 'any' }])],
-    steps: (p) => [['뜯기', upcPants() ? '허리밴드를 단추째 잘라 끈으로 두기' : '옷을 솔기대로 뜯어 펴기', upcPants() ? '허리밴드 아래 솔기를 따라 가위로 잘라 냅니다. 단추와 단춧구멍이 그대로 남게 둡니다. 이게 가방 끈이 돼요.' : '실뜯개로 솔기를 풀고 다림질로 폅니다.', 15],
+  azuma: { n: '데님 삼각 숄더백', icon: '👜', params: [['W', '가방 폭', 36, 26, 50], ['E', '손잡이가 되는 끝 길이', 34, 28, 50]],   // 12-17 (혜진이 실제로 만든 방식): 끈을 따로 달지 않고 양 끝을 단추로 이어 손잡이로
+    pieces: (p) => [{ label: '몸판 (긴 네모 한 장 · 손잡이까지)', w: p.W + 2, h: azLen(p) + 2, n: 1, grain: 'v' }],
+    steps: (p) => [['뜯기', upcPants() ? '허리밴드를 떼고 단추 살려 두기' : '옷을 솔기대로 뜯어 펴기', upcPants() ? '허리밴드 아래 솔기를 따라 가위로 잘라 냅니다. 원래 단추는 떼어 두었다가 손잡이를 잠글 때 다시 써요.' : '실뜯개로 솔기를 풀고 다림질로 폅니다.', 15],
       ...(upcPants() ? [['뜯기', '다리 안쪽 솔기를 잘라 넓게 펼치기', '안솔기와 밑위 솔기를 따라 잘라 앞판 · 뒤판이 한 장으로 펼쳐지게 합니다. 뒷주머니는 살려 두면 가방 앞의 포인트가 돼요.', 15]] : []),
-      ['재단', `몸판 ${p.W + 2} × ${p.W * 3 + 2}cm 네모 반듯하게`, '펼친 다리 두 쪽을 나란히 놓고 가장자리를 1cm로 이어 박은 뒤, 네모 반듯하게 자릅니다. 주머니가 가운데 칸에 오게 놓아요.', 25],
+      ['재단', `몸판 ${p.W + 2} × ${azLen(p) + 2}cm 네모 반듯하게`, '펼친 다리 두 쪽을 나란히 놓고 가장자리를 1cm로 이어 박은 뒤, 네모 반듯하게 자릅니다. 주머니가 가운데 칸에 오게 놓아요.', 25],
       ['봉제', '가장자리 시접 마감', '네 변을 오버록하거나 지그재그로 박아 올이 풀리지 않게 합니다.', 15],
-      ['봉제', '1/3 접어 한쪽 옆선 박기', `긴 네모를 ${p.W}cm씩 세 칸으로 나눠, 아래 칸을 가운데 칸 위로 접고 오른쪽 옆선을 1cm로 박습니다.`, 15],
-      ['봉제', '반대로 1/3 접어 다른 옆선 박기', '위 칸을 반대쪽(뒤)으로 접어 내려 왼쪽 옆선을 박습니다. 뒤집으면 위가 V로 열리고 양 모서리가 뾰족한 가방이 돼요.', 15],
-      ['마감', '입구 접어 박고 끈 달기', upcPants() ? '입구 시접을 1cm 두 번 접어 박습니다. 허리밴드 한쪽 끝을 한 모서리에 감싸 박고, 다른 모서리에는 단추를 달아 단춧구멍으로 채웁니다.' : '입구 시접을 접어 박고, 끈을 4등분으로 접어 상침한 뒤 양 모서리에 감싸 박습니다.', 25]],
-    notions: () => (upcPants() ? [['원래 허리밴드 (끈으로 다시 씀)', '단추 1개 포함'], ['단추', '1개 (모서리에 달기)']] : []) },
+      ['봉제', '아래 칸을 접어 한쪽 옆선 박기', `가운데 칸 ${p.W}cm를 표시하고 (양 끝 칸은 ${(azLen(p) - p.W) / 2}cm씩), 아래 칸을 가운데 칸 위로 접고 오른쪽 옆선을 1cm로 박습니다.`, 15],
+      ['봉제', '위 칸을 반대로 접어 다른 옆선 박기', '위 칸을 반대쪽(뒤)으로 접어 내려 왼쪽 옆선을 박습니다. 뒤집으면 위가 V로 열리고 양 모서리가 뾰족한 가방이 돼요.', 15],
+      ['마감', '입구 접어 박고 양 끝을 단추로 잇기', `입구 시접을 1cm 두 번 접어 박습니다. 뾰족하게 올라온 양 끝을 5cm쯤 겹쳐, 앞에 오는 끝에 단춧구멍을 내고 뒤에 오는 끝에 ${upcPants() ? '떼어 둔 바지 단추' : '단추'}를 답니다. 채우면 따로 끈을 달지 않아도 손잡이가 돼요.`, 25]],
+    notions: () => (upcPants() ? [['원래 바지 단추 (다시 씀)', '1개 · 손잡이 잠금']] : [['단추', '1개 · 손잡이 잠금']]) },
   bucket: { n: '복주머니 버킷백', icon: '👝', params: [['W', '가로', 28, 18, 40], ['H', '세로', 30, 18, 42], ['S', '조임끈 길이', 100, 60, 130]],
     pieces: (p) => { const d = Math.round(p.W * 2 / Math.PI); return [{ label: '몸판', w: p.W + 2, h: p.H + 6, n: 2, grain: 'v' }, { label: `바닥 (지름 ${d}cm 원)`, w: d + 2, h: d + 2, n: 1, grain: 'any' }, { label: '조임끈', w: p.S + 2, h: 5, n: 2, grain: 'any' }]; },
     steps: (p) => [['뜯기', '옷을 솔기대로 뜯어 펴기', '실뜯개로 솔기를 풀고 다림질로 폅니다.', 30],
@@ -20636,6 +20636,7 @@ const UPC_T = {
       ['마감', '고무줄 넣고 이어 박기', '고무줄 20cm를 통과시켜 묶고, 띠 끝을 접어 넣어 공그르기로 막습니다.', 10]],
     notions: () => [['고무줄', '폭 0.6cm × 20cm']] },
 };
+function azLen(p) { return p.W * 3 + 2 * Math.max(0, Math.round((p.E || 34) - p.W * 0.78)); }   // 삼각 숄더백 천 길이: 1:3 네모를 접으면 V 끝에서 모서리까지 폭의 0.78배쯤 → 손잡이가 더 길면 양 끝을 그만큼 더
 function upcPants() { return !!(typeof EDIT !== 'undefined' && EDIT && EDIT.kind === 'pants' && !(EDIT.it && EDIT.it.skirt)); }   // 바지(청바지)면 허리밴드를 끈으로
 for (const [k, T] of Object.entries(UPC_T)) UPC.p[k] = Object.fromEntries(T.params.map(([id, , v]) => [id, v]));
 
@@ -20733,19 +20734,30 @@ function buildItem3D() {
     if (D > 0) { add(uvScale(new THREE.PlaneGeometry(D, H), D, H), W / 2, 0, 0, 0, Math.PI / 2); add(uvScale(new THREE.PlaneGeometry(D, H), D, H), -W / 2, 0, 0, 0, -Math.PI / 2); add(uvScale(new THREE.PlaneGeometry(W, D), W, D), 0, -H / 2, 0, Math.PI / 2); }
     const sh = L * 0.3; for (const z of [d / 2 + 0.3, -d / 2 - 0.3]) add(tube([[-W * 0.28, H / 2 - 2, z], [-W * 0.25, H / 2 + sh * 0.8, z], [0, H / 2 + sh, z], [W * 0.25, H / 2 + sh * 0.8, z], [W * 0.28, H / 2 - 2, z]], 1.1));
   } else if (UPC.target === 'azuma') {   // 아래는 넓고, 위는 V로 파이고 양 모서리가 뾰족 · 앞뒤 두 겹이 가운데로 부풀어요 · 접은 대각선 솔기가 보여요
-    const { W, S: L } = p, H = W * 0.95, zf = (x, y) => Math.max(0.3, 6 * (1 - (x / (W / 2)) ** 2) * Math.sin(Math.PI * Math.min(1, ((y + H / 2) / H) * 0.85 + 0.1)));
-    const sh = new THREE.Shape(); sh.moveTo(-W / 2, -H / 2); sh.lineTo(W / 2, -H / 2); sh.lineTo(W / 2 + 1, H / 2); sh.quadraticCurveTo(W * 0.12, H * 0.02, 0, -H * 0.08); sh.quadraticCurveTo(-W * 0.12, H * 0.02, -W / 2 - 1, H / 2); sh.closePath();
-    for (const sg of [1, -1]) { const g = new THREE.ShapeGeometry(sh, 40), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, sg * zf(P.getX(i), P.getY(i)));
-      crease(g, 0.25); add(uvScale(g, W, H)); }
-    const fz = (x, y) => zf(x, y) + 0.15;   // 앞판 표면 위 스티치: V 입구 · 양 옆선 · 접힌 대각선
-    const qb = (a, c, b, t) => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
-    for (const sx of [-1, 1]) stitch(Array.from({ length: 12 }, (_, i) => { const [x, y] = qb([sx * (W / 2 + 1), H / 2], [sx * W * 0.12, H * 0.02], [0, -H * 0.08], i / 11), yy = y - 1.3; return [x * 0.96, yy, fz(x * 0.96, yy)]; }));
-    if (upcPants()) pocket(-W * 0.18, -H * 0.18, Math.min(15, W * 0.4), Math.min(16, W * 0.43), fz, -0.12);
-    for (const sx of [-1, 1]) stitch(Array.from({ length: 8 }, (_, i) => { const y = -H / 2 + 1 + i / 7 * (H - 2), x = sx * (W / 2 - 1); return [x, y, fz(x, y)]; }), false);
-    stitch(Array.from({ length: 10 }, (_, i) => { const t = i / 9, x = -W / 2 + 1 + t * (W * 0.75), y = -H / 2 + 1 + t * H * 0.55; return [x, y, fz(x, y)]; }));
-    const sh2 = L * 0.32, sp = [[-W / 2 - 1, H / 2 - 1, 0], [-W * 0.45, H / 2 + sh2 * 0.8, 0], [0, H / 2 + sh2, 0], [W * 0.45, H / 2 + sh2 * 0.8, 0], [W / 2 + 1, H / 2 - 1, 0]];
-    add(uvScale(ribbon(sp, upcPants() ? 4 : 3, 0.5), 1, 1)); stitch(sp.map(([x, y]) => [x, y, upcPants() ? 1.6 : 1.1]), false); stitch(sp.map(([x, y]) => [x, y, upcPants() ? -1.6 : -1.1]), false);
-    const btn = new THREE.MeshStandardMaterial({ color: 0xb8a27a, metalness: 0.8, roughness: 0.3 }); add(new THREE.CylinderGeometry(1, 1, 0.5, 20), W / 2 + 1, H / 2 - 1, 0.5, Math.PI / 2).material = btn;
+    // 12-17: 끈 없이 양 끝이 길게 휘어 올라와 가운데에서 겹치고 단추로 잠겨요. 몸판과 손잡이가 한 장으로 이어진 메시 (앞 · 뒤 두 겹)
+    const { W } = p, E = p.E || 34, H = W * 0.95, vy = -H * 0.08, yT = vy + E * 0.8, hw = 2.4, tx = 1.6;
+    const cb = (a, b, c, d, t) => [0, 1].map((k) => (1 - t) ** 3 * a[k] + 3 * t * (1 - t) ** 2 * b[k] + 3 * t * t * (1 - t) * c[k] + t ** 3 * d[k]), li = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const A0 = [-W / 2, -H / 2], A1 = [-W / 2 + 0.8, vy], mx = -W * 0.27, my = yT * 0.45, O = (t) => cb(A1, [-W / 2 + 1.6, yT * 0.72], [-W * 0.3, yT + hw], [tx, yT + hw], t);
+    const oi = [], nB = 14, nE = 46, nC = 7, nV = 14;   // 왼쪽 절반의 줄: [바깥 점, 안쪽 점, 손잡이 정도 0~1]
+    for (let i = 0; i <= nB; i++) oi.push([li(A0, A1, i / nB), li([0, -H / 2], [0, vy], i / nB), 0]);
+    for (let i = 1; i <= nE; i++) { const t = i / nE, q = t < 0.5 ? cb([0, vy], [-W * 0.13, H * 0.03], [mx, my - H * 0.16], [mx, my], t * 2) : cb([mx, my], [mx, my + (yT - hw - my) * 0.75], [-W * 0.15, yT - hw], [tx, yT - hw], t * 2 - 1); oi.push([O(t), q, t]); }
+    for (let i = 1; i <= nC; i++) { const a = i / nC * Math.PI / 2; oi.push([[tx + hw * Math.sin(a), yT + hw * Math.cos(a)], [tx + hw * Math.sin(a), yT - hw * Math.cos(a)], 1]); }
+    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const zf = (x, y) => Math.max(0.3, 5.5 * (1 - Math.min(1, Math.abs(x) / (W / 2)) ** 2.4) * Math.sin(Math.PI * Math.min(1, ((y + H / 2) / H) * 0.8 + 0.1)));
+    const at = (r, v, sx, sg) => {   // r 줄 · v 0 바깥 ~ 1 안쪽 · sx -1 왼쪽 1 오른쪽 · sg 1 앞 -1 뒤
+      const [o, q, k] = oi[r], [x, y] = li(o, q, v), e = ss(0.12, 0.62, k), tip = r > nB + nE ? Math.cos((r - nB - nE) / nC * Math.PI / 2) : 1, puff = 0.12 + 0.75 * Math.sqrt(Math.max(0, 1 - (2 * v - 1) ** 2)) * tip;
+      const w = 0.35 * Math.sin(x * 0.5 + y * 0.2) * Math.sin(y * 0.33 - x * 0.11) + 0.12 * Math.sin(x * 1.2 + y * 0.8);
+      return [sx < 0 ? x : -x, y, sg * (zf(x, y) * (1 - e) + puff * e) + (sx < 0 ? 1 : -1) * 1.05 * ss(0.6, 0.95, k) + w * (1 - 0.7 * e)]; };
+    for (const sg of [1, -1]) { const pos = [], uv = [], idx = [], R = oi.length, id = {};
+      const vid = (r, j, sx) => { const mid = r <= nB && j === nV, key = `${r},${j},${mid ? 0 : sx}`; if (!(key in id)) { const P = at(r, j / nV, sx, sg); id[key] = pos.length / 3; pos.push(...P); uv.push(P[0] / 10, P[1] / 10); } return id[key]; };   // 가운데 줄은 좌우가 같은 점을 써서 이음매가 안 보여요
+      for (const sx of [-1, 1]) for (let r = 0; r < R - 1; r++) for (let j = 0; j < nV; j++) { const a = vid(r, j, sx), b = vid(r, j + 1, sx), c = vid(r + 1, j, sx), d = vid(r + 1, j + 1, sx); if ((sx < 0) === (sg > 0)) idx.push(a, b, d, a, d, c); else idx.push(a, d, b, a, c, d); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g); }
+    const fz = (x, y) => { const w = 0.35 * Math.sin(-Math.abs(x) * 0.5 + y * 0.2) * Math.sin(y * 0.33 + Math.abs(x) * 0.11) + 0.12 * Math.sin(-Math.abs(x) * 1.2 + y * 0.8); return zf(x, y) + w + 0.2; };
+    /* 스티치: 입구선 → 손잡이 안쪽 · 옆선 → 손잡이 바깥쪽 (앞뒤 모두) · 접힌 대각선 */
+    for (const sg of [1, -1]) for (const sx of [-1, 1]) { const ln = (v, r0) => { const q = []; for (let r = r0; r <= nB + nE + 1; r += 2) { const P = at(r, v, sx, sg); q.push([P[0], P[1], P[2] + sg * 0.14]); } return q; }; stitch(ln(0.86, nB + 3), false); stitch(ln(0.1, 1), false); }
+    if (upcPants()) pocket(-W * 0.23, -H * 0.265, Math.min(13, W * 0.34), Math.min(13, W * 0.355), fz, -0.1);
+    stitch(Array.from({ length: 10 }, (_, i) => { const t = i / 9, x = -W / 2 + 1.5 + t * (W * 0.72), y = -H / 2 + 1 + t * H * 0.5; return [x, y, fz(x, y)]; }));
+    const btn = new THREE.MeshStandardMaterial({ color: 0xb8a27a, metalness: 0.8, roughness: 0.3 }), bz = at(nB + nE, 0.5, -1, 1)[2]; add(new THREE.CylinderGeometry(1.05, 1.05, 0.5, 24), 0, yT, bz + 0.25, Math.PI / 2).material = btn; add(new THREE.TorusGeometry(0.8, 0.12, 8, 24), 0, yT, bz + 0.5).material = btn;
   } else if (UPC.target === 'bucket') { const { W, H, S: L } = p, r = W / Math.PI, g = new THREE.CylinderGeometry(r, r * 0.92, H, 40, 12, true), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) { const y = P.getY(i) / H + 0.5, k = y > 0.82 ? 1 - (y - 0.82) * 1.1 : 1; P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); }
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i), a = Math.atan2(z, x), top = Math.max(0, (y / H + 0.5 - 0.75) / 0.25), f = 1 + 0.06 * top * Math.sin(a * 14) + 0.015 * Math.sin(a * 5 + y * 0.4); P.setX(i, x * f); P.setZ(i, z * f); }
@@ -25758,7 +25770,7 @@ async function mkAiFetch() {
 - key는 options의 key만 (reform = 옷을 고쳐 계속 입기). 서로 다른 것으로 3가지. 이 옷의 원단·두께·무늬·크기에 잘 맞는 순서로.
 - 아이템이면 params에 각 id의 숫자(cm, min~max 안). fabric_fit_at_default가 맞지 않으면 원단에 들어가도록 줄이세요.
 - 흠집(defects)이 있으면 그 부분을 피하거나 가리기 좋은 쪽을 고려하세요.
-- 바지(특히 청바지)면 azuma(다리를 펼쳐 접어 만드는 삼각 숄더백, 허리밴드가 끈)도 후보로 생각하세요.
+- 바지(특히 청바지)면 azuma(다리를 펼쳐 접어 만드는 삼각 숄더백, 양 끝을 단추로 이어 손잡이가 됨)도 후보로 생각하세요.
 - name: 짧고 구체적인 이름 (예: 도트 장바구니 에코백). why: 이 옷으로 만들기 좋은 이유 한 줄. 한국어, 담백하게.
 JSON 하나만: {"items":[{"key":"tote","name":"","why":"","params":{"W":34}}]}
 
@@ -25790,7 +25802,7 @@ const MKICO = {   // 왼쪽 탭(방향·모양장식·세부 조정)과 같은 �
   reform: '<path d="M8.5 3.5 4 6l1.6 3.6 1.9-.8V20h9V8.8l1.9.8L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0Z"/>',
   props: '<path d="M4 8h16v4H4z"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-1.2-3-4-3.4-4-1.6C8 8 10 8 12 8Zm0 0c1.2-3 4-3.4 4-1.6C16 8 14 8 12 8Z"/>',
   tote: '<path d="M6 9h12l1 11H5z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>',
-  azuma: '<path d="M4 7c2 0 5 1.5 8 6 3-4.5 6-6 8-6v13H4z"/><path d="M4 7c0-4 16-4 16 0"/>',
+  azuma: '<path d="M4 7c2 0 5 1.5 8 6 3-4.5 6-6 8-6v13H4z"/><path d="M4 7c1-5 5-5 9-4M20 7c-1-5-5-5-9-4"/>',
   bucket: '<path d="M6 9h12l-1 11H7z"/><path d="M6 9c2-1 10-1 12 0M10 9l-1.5-4M14 9l1.5-4"/>',
   cross: '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M5 13h14M11 13v2h2v-2M5 11 12 3l7 8"/>',
   pouch: '<rect x="3.5" y="6.5" width="17" height="12" rx="2.5"/><path d="M3.5 10.5h17M15 10.5v2.5"/>',
