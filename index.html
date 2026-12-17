@@ -1322,6 +1322,7 @@ label.big{display:inline-flex;align-items:center;justify-content:center;box-sizi
 .upc-lays{display:flex;flex-wrap:wrap;gap:12px}.upc-lay{margin:0;display:grid;gap:4px;max-width:100%}.upc-lay svg{max-width:min(100%,360px);height:auto;background:var(--panel)}.upc-lay figcaption{font-size:12.5px;color:var(--muted)}
 .upc-pc{fill:color-mix(in srgb,var(--add) 30%,transparent);stroke:var(--add);stroke-width:1}
 .upc-bin{fill:var(--panel2);stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3}.upc-lb{fill:var(--ink);font-size:12px;font-family:var(--sans)}
+#guideBody .svgwrap.upc-lays{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:18px;align-items:start}#guideBody .svgwrap.upc-lays svg{width:100%;max-width:none;max-height:620px;background:none}#guideBody .svgwrap.upc-lays figcaption{text-align:center;font-size:14px}#guideBody[data-upc] .ar-entry,#guideBody[data-upc] .pp-wear{display:none}
 .itemswitch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
 .itemswitch button{border:0;background:transparent;border-radius:9px;padding:8px 10px;text-align:left;display:grid;gap:1px;min-height:48px;color:var(--muted);min-width:0}
 .itemswitch button b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.itemswitch button small{font-size:12px;letter-spacing:.06em}
@@ -14295,7 +14296,8 @@ const DEF = {}; for (const [id, e] of Object.entries(ENG)) DEF[id] = e.defaults(
 const firstTop = D.items.tee_video ? 'tee_video' : Object.keys(D.items).find((i) => D.items[i].kind === 'top') || null;   // pipeline builds name the scan 'scan_<garment>'
 const S0 = { top: firstTop, bottom: Object.keys(D.items).find((i) => D.items[i].mesh && D.items[i].kind === 'pants') || (firstTop ? null : Object.keys(D.items)[0] || null), tuck: D.wear && D.wear.auto ? !!D.wear.tuck : true, items: clone(DEF) };   // 12-14: 스캔 3D 단계가 판정한 넣어/빼 입기로 시작 (auto 없는 예전 데이터는 넣어 입기)
 let S = clone(S0), EDIT = ENG[S.top], MODE = 'view', TAB = 'cut', FINE = 'cut', PAINT = { c: '#f4f1ea', p: 'solid', m: '' };   // m: fabric type for the physics ('' = keep / infer)
-const worn = () => [S.top && ENG[S.top], S.bottom && ENG[S.bottom]].filter(Boolean);
+const UPCG = { on: false };   // 12-17: 소품 변환 설계서를 그리는 중 — 옷 설계서와 같은 정리 단계(여권 카드 · 요약 · 접기)를 타요
+const worn = () => (UPCG.on && EDIT ? [EDIT] : [S.top && ENG[S.top], S.bottom && ENG[S.bottom]].filter(Boolean));
 function ctxFor(e) {
   const top = S.top && ENG[S.top], sk = S.bottom && ENG[S.bottom];
   if (e.kind === 'skirt' || e.kind === 'pants') return { inner: top && S.tuck ? (th, y) => top.radiusAt(th, y) : null };
@@ -20950,35 +20952,54 @@ function upcBuildSim(pl, steps, fab, afterImg) {      // the step list + act scr
   });
   SIMSTEP.list = list; SIMSTEP.img = list.map(() => afterImg); SIMSTEP.k = 0;
 }
-function upcGuide() {
-  const pl = UPC.last || upcPlan(), TT = pl.T, p = pl.p, e = EDIT, steps = TT.steps(p).slice(), mins = steps.reduce((a, s) => a + s[3], 0), notions = TT.notions(p);
+function upcGuide() { if (FL.on) FL.step = Math.max(FL.step, 6); openGuide(); }   // 12-17: 옷 설계서와 같은 길로 열어요 (맨 바깥 openGuide가 소품이면 UPCG를 켜요)
+function upcShot() {   // 소품만 640×800으로 (옷 설계서의 완성 그림과 같은 크기 · 같은 배경)
+  if (!UPC_ON) setUpcycle(true); else buildItem3D(); upcHideWorn();
+  const cp = camera.position.clone(), tg = controls.target.clone(), sz = renderer.getSize(new THREE.Vector2()), vo = camera.view ? { ...camera.view } : null; let u = BLANK;
+  try { const b = new THREE.Box3().setFromObject(UPC.g), c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()), t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); camera.clearViewOffset();
+    renderer.setSize(640, 800, false); camera.aspect = 0.8; camera.updateProjectionMatrix(); camPreset(18, Math.max(d.y / 2 / t, Math.max(d.x, d.z) / 2 / t / 0.8) * 1.22 + d.z / 2, c.y); camera.position.y = c.y + 8; controls.target.copy(c); controls.update();
+    renderer.setClearColor(0xdfe7f0, 1); renderer.render(scene, camera); u = renderer.domElement.toDataURL('image/jpeg', 0.86);
+  } catch (e) { console.warn('소품 그림', e); } finally { renderer.setClearColor(0x000000, 0); renderer.setSize(sz.x, sz.y, false); camera.aspect = sz.x / Math.max(sz.y, 1); if (vo && vo.enabled) camera.setViewOffset(vo.fullWidth, vo.fullHeight, vo.offsetX, vo.offsetY, vo.width, vo.height); camera.updateProjectionMatrix(); camera.position.copy(cp); controls.target.copy(tg); controls.update(); }
+  return u;
+}
+function upcOnBg(u) { return new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 640; c.height = 800; const g = c.getContext('2d'), k = Math.min(560 / im.width, 720 / im.height); g.fillStyle = '#dfe7f0'; g.fillRect(0, 0, 640, 800); g.drawImage(im, 320 - im.width * k / 2, 400 - im.height * k / 2, im.width * k, im.height * k); try { res(c.toDataURL('image/jpeg', 0.86)); } catch { res(u); } }; im.onerror = () => res(u); im.src = u; }); }
+function upcGuideBase() {
+  const pl = upcPlan(), TT = pl.T, p = pl.p, e = EDIT, steps = TT.steps(p).slice(), mins = steps.reduce((a, s) => a + s[3], 0), notions = TT.notions(p);
   if (pl.joined) steps.splice(Math.max(1, steps.findIndex((x) => x[0] === '재단') + 1), 0, ['봉제', '조각 이어 붙이기', `옷 조각이 작아 ${[...new Set(pl.pcs.filter((q) => /이음|이어 붙임/.test(q.label)).map((q) => q.label))].join(', ')}로 나눠 잘랐어요. 겉끼리 1cm로 이어 박고 시접을 갈라 다린 뒤, 이은 판을 한 장처럼 씁니다.`, 15 + 10 * pl.pcs.filter((q) => /이어 붙임/.test(q.label)).length]);
   const fab = e.s.fab[e.kind === 'skirt' ? 'yoke' : 'body'];
-  let after = BLANK; try { renderer.render(scene, camera); const c = document.createElement('canvas'), src = renderer.domElement; c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.fillStyle = '#dfe7f0'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0); after = c.toDataURL('image/jpeg', 0.85); } catch { /* keep blank */ }   // on the editor's mat colour, not black
+  const after = upcShot();
   const before = upcBeforeShot(e) || e.it.thumb || BLANK, id = 'RW-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  const sc = 3, svgs = pl.bins.map((b, i) => `<figure class="upc-lay"><svg viewBox="-2 -2 ${b.w * sc + 4} ${b.h * sc + 4}" role="img" aria-label="${escapeHTML(b.name)} 재단 배치"><rect x="0" y="0" width="${b.w * sc}" height="${b.h * sc}" class="upc-bin"/>${pl.res.placed[i].map((q) => `<rect x="${q.x * sc}" y="${q.y * sc}" width="${q.w * sc}" height="${q.h * sc}" class="upc-pc"/><text x="${(q.x + q.w / 2) * sc}" y="${(q.y + q.h / 2) * sc}" class="upc-lb" text-anchor="middle" dominant-baseline="middle">${q.label}</text>`).join('')}</svg><figcaption>${escapeHTML(b.name)} · ${b.w} × ${b.h}cm</figcaption></figure>`).join('');
+  const sc = 3, svgs = pl.bins.map((b, i) => `<figure class="upc-lay"><svg viewBox="-2 -2 ${b.w * sc + 4} ${b.h * sc + 4}" role="img" aria-label="${escapeHTML(b.name)} 재단 배치"><rect x="0" y="0" width="${b.w * sc}" height="${b.h * sc}" class="upc-bin"/>${pl.res.placed[i].map((q) => `<rect x="${q.x * sc}" y="${q.y * sc}" width="${q.w * sc}" height="${q.h * sc}" class="upc-pc"/><text x="${(q.x + q.w / 2) * sc}" y="${(q.y + q.h / 2) * sc}" class="upc-lb" text-anchor="middle" dominant-baseline="middle">${q.label.replace(/\s*\(.*?\)/g, '')}</text><text x="${(q.x + q.w / 2) * sc}" y="${(q.y + q.h / 2) * sc + 15}" class="upc-lb" text-anchor="middle" dominant-baseline="middle">${q.w} × ${q.h}cm</text>`).join('')}</svg><figcaption>${escapeHTML(b.name)} · ${b.w} × ${b.h}cm</figcaption></figure>`).join('');
   const feas = []; if (pl.res.miss.length) feas.push({ item: TT.n, lv: 'bad', t: `들어가지 않는 조각이 있어요: ${pl.res.miss.map((m) => `${m.label} ${m.w}×${m.h}cm`).join(', ')}`, fix: pl.maxScale ? `크기를 ${TT.params.map(([k2, l]) => `${l} ${pl.maxScale[k2]}cm`).join(' · ')}로 줄이거나, 원단 라이브러리에서 덧댈 원단을 고르세요.` : '원단 라이브러리에서 덧댈 원단을 고르세요.' });
   if (pl.joined) feas.push({ item: TT.n, lv: 'warn', t: '옷 조각이 작아 몇 조각은 이어 붙여 만들어요.', fix: '이음선이 보이는 패치워크가 돼요. 이음선 위치를 무늬에 맞추면 깔끔해요.' });
   if (pl.reuse < 0.35 && !pl.res.miss.length) feas.push({ item: TT.n, lv: 'warn', t: `옷 원단의 ${Math.round(pl.reuse * 100)}%만 써요.`, fix: '남는 원단으로 파우치나 곱창밴드를 같이 만들어 보세요.' });
-  const dpp = { dpp_version: '0.2', id, type: 'upcycle', created: new Date().toISOString(), title: `${e.it.title} → ${TT.n}`, source: { item: e.it.title, fabric: e.it.fabric, fabric_analysis: e.it.fabricInfo || null }, product: { type: TT.n, size_cm: p },
-    reform: { steps: steps.map((s) => `${s[0]}: ${s[1]}`), estimated_time_min: mins }, materials: notions.map(([n, sz]) => ({ piece: n, size: sz })),
-    circularity: { source_fabric_cm2: Math.round(pl.have), used_cm2: Math.round(pl.need), reuse_ratio: round(pl.reuse, 3), missing_pieces: pl.res.miss.map((m) => `${m.label} ${m.w}x${m.h}`) } };
-  LAST_DPP = { dpp, thumb: after };
+  const have = Math.round(pl.have), used = Math.min(have, Math.round(pl.need)), LV = mins > 180 ? '어려움' : mins > 60 ? '보통' : '쉬움'; let dn = 0; try { dn = matOf(e, e.kind === 'skirt' ? 'yoke' : 'body').density || 0; } catch { dn = 0; }
+  const kg = used * dn * 1e-7, IMP = DPP_IMPACT, keptG = Math.round(kg * 1000), sizes = TT.params.map(([k2, l]) => `${l} ${p[k2]}cm`), cuts = TT.pieces(p).map((x) => `${x.label} ${x.w} × ${x.h}cm ${x.n}장`);
+  const dpp = { dpp_version: '0.2', id, type: 'upcycle', created: new Date().toISOString(), title: `${e.it.title} → ${TT.n}`, source: { item: e.it.title, fabric: e.it.fabric, fabric_analysis: e.it.fabricInfo || null }, product: { type: TT.n, size_cm: { ...p } }, upcycle: { target: UPC.target, params: { ...p } },
+    items: [{ item_id: e.id, name: e.it.title, source: e.it.sub, fabric: e.it.fabric, original_color: e.it.color, fabric_analysis: e.it.fabricInfo || null, measurement_basis: dppBasisOf(e.it, e.id), pattern_changes: cuts }],
+    reform: { steps: steps.map((s) => `${s[0]}: ${s[1]}`), estimated_time_min: mins, difficulty: LV, operations: [`${TT.n}(으)로 바꾸기`, ...sizes] }, materials: notions.map(([n, sz]) => ({ piece: n, size: sz })),
+    circularity: { original_fabric_area_cm2: have, original_fabric_kept_cm2: used, offcut_cm2: have - used, added_fabric_cm2: Math.max(0, Math.round(pl.need) - have), reuse_ratio: round(used / Math.max(have, 1), 3), reuse_basis: 'kept/original', original_fabric_kept_g: keptG, by_item: [{ name: e.it.title, fabric: e.it.fabric || '', density_gm2: dn, original_cm2: have, kept_cm2: used, kept_g: keptG }],
+      impact: { estimate: true, water_l: Math.round(kg * IMP.water_l_per_kg), drink_years: round((kg * IMP.water_l_per_kg) / (IMP.drink_l_per_day * 365), 1), co2_kg: round(kg * IMP.co2_kg_per_kg, 1), pine_months: Math.round(((kg * IMP.co2_kg_per_kg) / IMP.pine_co2_kg_per_year) * 12), basis: IMP },
+      source_fabric_cm2: have, used_cm2: Math.round(pl.need), missing_pieces: pl.res.miss.map((m) => `${m.label} ${m.w}x${m.h}`) } };
+  LAST_DPP = { dpp, thumb: after, before };
+  if (FL.on) { FL.step = 7; $('#flowSheet').hidden = true; document.body.dataset.fs = '7'; flUI(); }
+  const rec = FL.on ? [...FL.log, { ph: '꾸미기', t: `${TT.n}(으)로 바꾸기 · ${sizes.join(' · ')}` }] : [{ ph: '꾸미기', t: `${TT.n}(으)로 바꾸기 · ${sizes.join(' · ')}` }];
   const nb = feas.filter((w) => w.lv === 'bad').length, nw = feas.length - nb;
-  $('#guideBody').innerHTML = `<header class="g-head"><p class="eyebrow">변환 설계서 · ${id}</p><h1>${escapeHTML(e.it.title)} → ${TT.n}</h1>
-    <p class="lede">${TT.params.map(([k2, l]) => `${l} ${p[k2]}cm`).join(' · ')} · 총 ${steps.length}단계 · 약 ${Math.round(mins / 10) * 10}분 · 원단 사용률 ${Math.round(pl.reuse * 100)}%</p></header>
-    <section class="g-ba" data-sec="summary"><figure><img src="${before}" alt="변환 전"><figcaption>변환 전 · ${escapeHTML(e.it.title)}</figcaption></figure><figure><img src="${after}" alt="변환 후"><figcaption>변환 후 · ${TT.n} (3D 미리보기)</figcaption></figure>
-      <div class="g-sum"><a href="#" data-go="feas" class="g-feas ${nb ? 'bad' : nw ? 'warn' : 'ok'}">${nb ? `만들 수 없는 부분 ${nb}개` : nw ? `주의할 점 ${nw}개` : '실현 가능성 문제 없음'}</a><a href="#" data-go="sim">단계별 시뮬레이션 ${steps.length}단계</a><a href="#" data-go="make">만들기 시작</a></div></section>
-    <section data-sec="feas"><h2>실현 가능성 검토</h2>${feas.length ? feasHTML(feas) : '<p class="note">옷에서 나온 원단 안에 모든 조각이 들어가요.</p>'}</section>
-    <section data-sec="pattern"><h2>재단 배치 · 옷을 뜯어 나온 판 위</h2><p class="note">회색 판은 옷 조각 안에서 쓸 수 있는 가장 큰 직사각형이에요. 조각 크기에는 시접 1cm가 들어 있어요.</p><div class="upc-lays">${svgs}</div></section>
+  $('#guideBody').innerHTML = `<header class="g-head"><p class="eyebrow">리폼 설계서 · ${id}</p><h1>${escapeHTML(e.it.title)} → ${TT.n}</h1>
+    <p class="lede">총 ${steps.length}단계 · 약 ${Math.round(mins / 10) * 10}분 · 난이도 ${LV} · 원본 원단 유지 ${Math.round(used / Math.max(have, 1) * 100)}%</p></header>
+    <section class="g-ba" data-sec="summary"><figure><img src="${before}" alt="리폼 전"><figcaption>리폼 전 · ${escapeHTML(e.it.title)}</figcaption></figure><figure><img src="${after}" alt="리폼 후"><figcaption>리폼 후 · ${TT.n} (3D 미리보기)</figcaption></figure>
+      <div class="g-sum"><a href="#" data-go="feas" class="g-feas ${nb ? 'bad' : nw ? 'warn' : 'ok'}">${nb ? `만들 수 없는 수정 ${nb}개` : nw ? `주의할 점 ${nw}개` : '실현 가능성 문제 없음'}</a></div></section>
+    <section data-sec="feas"><h2>실현 가능성 검토</h2>${feas.length ? feasHTML(feas) : '<p class="note">만들기 어려운 부분은 없어요.</p>'}</section>
+    <section data-sec="pattern"><h2>패턴 수정 · ${TT.n}</h2><p class="note g-same">옷을 뜯어 편 판(회색) 위에 자를 조각을 올려 둔 재단 배치예요. 회색 판은 옷 조각 안에서 쓸 수 있는 가장 큰 네모이고, 조각 크기에는 시접 1cm가 들어 있어요.</p><div class="svgwrap upc-lays">${svgs}</div><ul class="g-list">${[...sizes, ...cuts].map((x) => `<li>${escapeHTML(x)}</li>`).join('')}</ul></section>
     ${stepSimHTML(steps.length)}
     <section class="g-make" data-sec="make"><h2>만들기 · 설계서대로 직접 해 보기</h2><p class="note">옷에서 뜯어 낸 판을 작업대에 놓고, 초크로 조각을 그리고, 가위로 잘라 조립대로 옮긴 뒤 핀을 꽂고 박아요. 단계마다 정확도 점수와 별을 받아요.</p><div class="g-actions"><button class="big" id="gMake">만들기 시작 (${steps.length}단계)</button></div></section>
     <section class="g-two" data-sec="material"><div><h2>재료</h2><table><thead><tr><th>조각</th><th>재단 크기</th><th class="num">수량</th></tr></thead><tbody>${TT.pieces(p).map((q) => `<tr><td>${q.label}</td><td>${q.w} × ${q.h}cm</td><td class="num">${q.n}</td></tr>`).join('')}</tbody></table>
       <table class="tight"><thead><tr><th>원단</th><th class="num">면적</th></tr></thead><tbody><tr><td>옷에서 나온 판</td><td class="num">${Math.round(pl.have).toLocaleString()} cm²</td></tr><tr><td>조각에 쓰는 양</td><td class="num">${Math.round(pl.need).toLocaleString()} cm²</td></tr></tbody></table></div>
       <div><h2>부자재</h2>${notions.length ? `<ul class="g-list">${notions.map(([n, sz]) => `<li>${n} · ${sz}</li>`).join('')}</ul>` : '<p class="note">재봉실 외에 필요한 부자재가 없어요.</p>'}<p class="note">공통: 재봉실, 초크, 실뜯개, 다리미</p></div></section>
-    <section class="g-dpp" data-sec="export"><h2>내보내기 · 디지털 제품 여권 (DPP)</h2><details><summary>DPP 기록 (JSON)</summary><pre id="dppJson">${escapeHTML(JSON.stringify(dpp, null, 2))}</pre></details>
+    <section class="fl-rec" data-sec="record"><h2>리폼 기록</h2><ul class="fl-tl">${rec.map((x) => `<li><span class="ph">${x.ph}</span><span>${escapeHTML(x.t)}</span></li>`).join('')}</ul></section>
+    <section class="g-dpp" data-sec="export"><h2>내보내기 · 디지털 제품 여권 (DPP)</h2><div class="dpp-grid">${[['원본 원단', have], ['그대로 사용', used], ['잘라낸 자투리', have - used], ['새로 더한 원단', Math.max(0, Math.round(pl.need) - have)]].map(([k2, v]) => `<div><span>${k2}</span><b>${v.toLocaleString()} cm²</b></div>`).join('')}</div><details><summary>DPP 기록 (JSON)</summary><pre id="dppJson">${escapeHTML(JSON.stringify(dpp, null, 2))}</pre></details>
       <div class="g-actions"><button class="big" id="saveCol">컬렉션에 저장</button><button class="big ghost" id="copyDpp">DPP 복사</button><button class="big ghost" id="dlDpp">DPP 파일 저장</button></div></section>`;
-  const body = $('#guideBody'), head = body.querySelector('.g-head'), NAV = { summary: '요약', feas: '실현 가능성', pattern: '재단 배치', sim: '단계별 시뮬레이션', make: '만들기', material: '재료', export: '내보내기' };
+  const body = $('#guideBody'), head = body.querySelector('.g-head'), NAV = { summary: '요약', feas: '실현 가능성', pattern: '패턴 수정', sim: '단계별 시뮬레이션', make: '만들기', material: '재료', export: '내보내기' };
   const tx = body.querySelector('.sim-text'); if (tx) tx.insertAdjacentHTML('beforeend', `<ol class="g-steps">${steps.map(([ph, t, d, mn]) => `<li><span class="ph ph-${ph}">${ph}</span><div><h3>${t}</h3><p>${d}</p><p class="meta">약 ${mn}분</p></div></li>`).join('')}</ol>`);
   head.insertAdjacentHTML('afterend', `<nav class="g-nav" aria-label="설계서 목차">${Object.entries(NAV).filter(([k2]) => body.querySelector(`[data-sec="${k2}"]`)).map(([k2, n]) => `<a href="#" data-go="${k2}">${n}</a>`).join('')}</nav>`);
   body.querySelectorAll('[data-go]').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const t2 = body.querySelector(`[data-sec="${a.dataset.go}"]`); if (t2) t2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
@@ -21071,6 +21092,7 @@ function stepSimHTML(n) {
 }
 const _openGuide_SIM = openGuide;
 openGuide = function () {
+  if (UPCG.on) { simPlay(false); upcGuideBase(); return; }
   simPlay(false); _openGuide_SIM(); const body = $('#guideBody'), head = body.querySelector('.g-head'); if (!head || !worn().length) return;
   // ---- section tags ----
   const secOf = (h2text) => [...body.querySelectorAll(':scope > section')].filter((x) => { const h = x.querySelector('h2'); return h && h.textContent.startsWith(h2text); });
@@ -23310,7 +23332,7 @@ const CARE = {                                    // per fabric family: wash · 
   denim: '뒤집어 30°C 찬물 세탁 · 걸어 말리기 · 고온 다림질', chiffon: '손세탁 · 그늘에서 말리기 · 저온 다림질 (덧천)',
 };
 function dppEnrich(dpp) {                         // add the 0.3 history/care/disassembly fields to a reform DPP (keeps every 0.2 field)
-  const items = worn(), now = new Date().toISOString();
+  const items = worn(), now = new Date().toISOString(), prod0 = dpp.type === 'upcycle' ? dpp.product : null;
   const parts = (e) => (e.kind === 'top' ? Object.keys(TOP_PARTS) : e.kind === 'pants' ? Object.keys(PANTS_PARTS) : Object.keys(SKIRT_PARTS)).filter((k) => k === 'body' || k === 'yoke' || (e.s[k] && e.s[k].on));
   const mats = items.flatMap((e) => parts(e).map((k) => { let M = null; try { M = matOf(e, k); } catch { /* unknown part */ } return M ? { garment: e.it.title, part: e.names ? e.names[k] || k : k, material: M.n, knit: !!M.knit, density_gm2: M.density, key: Object.keys(FAB_MAT).find((x) => FAB_MAT[x] === M) || '' } : null; })).filter(Boolean);
   const added = (dpp.materials || []).map((m) => m.piece), cutSteps = (dpp.reform && dpp.reform.steps || []).filter((s) => /^(재단|뜯기)/.test(s)).length;
@@ -23325,6 +23347,7 @@ function dppEnrich(dpp) {                         // add the 0.3 history/care/di
     lifecycle: (dpp.lifecycle && dpp.lifecycle.length ? dpp.lifecycle : [...items.map((e) => ({ event: 'original', date: null, garment: e.it.title, note: e.it.sub || '' })), { event: 'reform_design', date: now, note: `${(dpp.reform && dpp.reform.steps || []).length}단계 설계` }]),
     espr_alignment: '항목 이름은 EU 섬유 DPP(ESPR, 세부 규정 2027년 채택 예정)에서 예상되는 범주(사용·수선·관리, 재사용·분해, 섬유 조성)에 맞춰 두었어요. 규정 준수 확인은 아니에요.',
   });
+  if (prod0) dpp.product = { ...dpp.product, ...prod0, category: ['소품'] };
   return dpp;
 }
 const _openGuideDPP = openGuide;
@@ -23355,12 +23378,13 @@ function colFit(x) {                              // one collection entry = one 
 }
 // ---- 수정 중인 컬렉션: a reform opened from the collection is saved back over itself (same id, its stage, photo and history kept) ----
 let CUR_COL = null;                               // { id, title, top, bottom } of the reform loaded from my collection
-const curColFor = () => (CUR_COL && CUR_COL.top === (S.top || null) && CUR_COL.bottom === (S.bottom || null) ? CUR_COL : null);   // still the same garments
+const curColFor = () => (CUR_COL && CUR_COL.top === (S.top || null) && CUR_COL.bottom === (S.bottom || null) && (CUR_COL.upc || '') === (TAB === 'upcycle' ? UPC.target : '') ? CUR_COL : null);   // 12-17: 옷 리폼과 소품은 서로 덮어쓰지 않아요
+//   // still the same garments
 saveCollection = async function (opts) {
   if (!LAST_DPP) { toast('설계서를 먼저 열어 주세요. 설계서를 만들면 컬렉션에 저장할 수 있어요'); return false; }
   const asNew = !!(opts && opts.asNew === true), cur = asNew ? null : curColFor();
   const b = $('#saveCol'), b2 = $('#saveColNew'); for (const x of [b, b2]) if (x) x.disabled = true; if (b) b.textContent = '착용샷 만드는 중…';
-  const d = dppEnrich(LAST_DPP.dpp), ids = worn().map((e) => e.id), now = new Date().toISOString();
+  const upc = LAST_DPP.dpp.type === 'upcycle' ? LAST_DPP.dpp.upcycle : null, d = upc ? LAST_DPP.dpp : dppEnrich(LAST_DPP.dpp), ids = upc ? d.items.map((x) => x.item_id) : worn().map((e) => e.id), now = new Date().toISOString();
   let all = []; try { all = await loadCol(); } catch { /* none */ }
   const orig = cur ? all.find((x) => x.id === cur.id) || null : null;
   if (!orig && (asNew || all.some((x) => x.id === d.id))) {   // a separate new reform: fresh id and a fresh history (this design may have been saved over another one before)
@@ -23374,13 +23398,13 @@ saveCollection = async function (opts) {
   }
   const prev = all.filter((x) => !x.candidate && x.id !== d.id && (x.state && [x.state.top, x.state.bottom].some((g) => g && ids.includes(g))));
   if (prev.length) d.previous_reforms = prev.map((x) => ({ id: x.id, title: x.title, date: x.date, status: x.status || 'design' })); else delete d.previous_reforms;   // the same garment reformed before
-  let shot = null, before = null; try { shot = colItemShot(S); } catch (e) { console.warn('item shot', e); }   /* 컬렉션 사진은 아바타 없이 옷만, 리폼 전도 3D로 (혜진 10-25) */
+  let shot = null, before = null; if (upc) { shot = LAST_DPP.thumb; before = await shrinkImg(LAST_DPP.before, 320, 400); } else try { shot = colItemShot(S); } catch (e) { console.warn('item shot', e); }   /* 컬렉션 사진은 아바타 없이 옷만, 리폼 전도 3D로 (혜진 10-25) */
   const thumb = await shrinkImg(shot || LAST_DPP.thumb, 320, 400), st = d.status || 'design';
   const entry = orig ? { ...orig, itemOnly: true, before, title: d.title, date: now, thumb, state: clone(S), items: ownItems(), dpp: d, candidate: false } : { id: d.id, itemOnly: true, before, title: d.title, date: d.created, thumb, state: clone(S), items: ownItems(), dpp: d, status: st, stageDates: { [st]: now } };
   delete entry.where; const r = await addCol(colFit(entry));
   const ok = r === 'account' || r === 'local';
   toast(!ok ? (r === 'full' ? '저장 공간이 꽉 찼어요. 컬렉션에서 지운 뒤 다시 저장하세요' : '저장하지 못했어요') : `${orig ? `'${d.title}'에 덮어썼어요` : '컬렉션에 저장했어요'} · ${r === 'account' ? '내 계정에 보관돼요' : '이 브라우저에 보관돼요'}`);
-  if (ok) CUR_COL = { id: d.id, title: d.title, top: S.top || null, bottom: S.bottom || null };   // further edits keep going to this reform
+  if (ok) CUR_COL = { id: d.id, title: d.title, top: S.top || null, bottom: S.bottom || null, upc: upc ? upc.target : '' };   // further edits keep going to this reform
   for (const x of [b, b2]) if (x) x.disabled = false;
   if (b) { b.textContent = ok ? '컬렉션에 저장됨 · 보기' : '컬렉션에 저장'; if (ok) b.onclick = openCollection; }
   if (ok) loadCol().then(colBadge).catch(() => {});
@@ -23681,7 +23705,7 @@ async function dppMakerCard(x) {   // 1119: 제작자용 여권 — 설계 확�
 }
 // ---- the collection sheet: 내 컬렉션 | 모두의 리폼 (공유 갤러리) ----
 let COL_TAB = 'mine';
-{ const _colApplyCC = colApply; colApply = function (x) { const ok = _colApplyCC(x); if (ok) { CUR_COL = x && !x.owner ? { id: x.id, title: x.title, top: S.top || null, bottom: S.bottom || null } : null; if (x && x.title && $('#title')) $('#title').value = x.title; if (CUR_COL) toast(`'${x.title}'을 불러왔어요 · 설계서에서 저장하면 이 리폼에 덮어써요`); } return ok; }; }
+{ const _colApplyCC = colApply; colApply = function (x) { const ok = _colApplyCC(x); if (ok) { CUR_COL = x && !x.owner ? { id: x.id, title: x.title, top: S.top || null, bottom: S.bottom || null, upc: '' } : null; try { const U = x.dpp && x.dpp.upcycle; if (U && UPC_T[U.target]) { if (ENG[x.dpp.items[0].item_id]) EDIT = ENG[x.dpp.items[0].item_id]; UPC.target = U.target; UPC.p[U.target] = { ...UPC.p[U.target], ...U.params }; TAB = 'upcycle'; if (CUR_COL) CUR_COL.upc = U.target; renderPanel(); flUI(); } else if (TAB === 'upcycle') { TAB = 'sketch'; renderPanel(); } } catch (e) { console.warn('소품 불러오기', e); } if (x && x.title && $('#title')) $('#title').value = x.title; if (CUR_COL) toast(`'${x.title}'을 불러왔어요 · 설계서에서 저장하면 이 리폼에 덮어써요`); } return ok; }; }
 { const _colApplyFL = colApply; colApply = function (x) { const fromGuide = FL.on && FL.step === 7; const ok = _colApplyFL(x); if (ok && fromGuide) { FL.donor = { top: S.top, bottom: S.bottom }; FL.applied = false; FL.chatState = null; FL.started6 = true; FL.lookKey = worn().map((e) => e.id).join(',') + '|' + S.goal; const keep = clone(S); flGo(6); if (JSON.stringify(S) !== JSON.stringify(keep)) { S = keep; EDIT = ENG[S.top] || ENG[S.bottom] || EDIT; applyFabricsAll(); rebuildAll(); renderPanel(); renderSwitch(); } } return ok; }; }   // 1029: 설계서에서 컬렉션을 불러오면 단계가 설계서에 남은 채 편집기만 열려 3D 창이 꼬였어요(마네킹이 안 보이기도 함) → 꾸미기 단계로 넘어가요 (불러온 옷·상태는 그대로)
 const _openCollectionC = openCollection;
 openCollection = async function () {
@@ -25824,7 +25848,8 @@ $('#panel').addEventListener('click', (ev) => { const b = ev.target.closest('[da
   if (b.dataset.mk === 'reform') { TAB = 'sketch'; } else { if (!EDIT) { toast('먼저 옷을 골라 주세요'); return; } UPC.target = b.dataset.mk; TAB = 'upcycle'; }
   renderPanel(); try { flUI(); } catch { /* 흐름 밖 */ } });
 { const _flUIUpc = flUI; flUI = function (...a) { const r = _flUIUpc(...a);
-    try { if (FL.on && FL.step === 6 && TAB === 'upcycle') { const nx = $('#fNext'); nx.textContent = `다음: ${UPC_T[UPC.target].n} 변환 설계서 받기 →`; nx.disabled = false; nx.onclick = () => upcGuide(); $('#fMsg').innerHTML = `<span class="ph">완성</span> <b>${escapeHTML(EDIT ? EDIT.it.title : '')}</b> → ${escapeHTML(UPC_T[UPC.target].n)} 만드는 중`; } } catch { /* fine */ }
+    try { if (FL.on && FL.step === 6 && TAB === 'upcycle') { const nx = $('#fNext'); nx.textContent = `다음: ${UPC_T[UPC.target].n} 변환 설계서 받기 →`; nx.disabled = false; nx.onclick = () => upcGuide(); $('#fMsg').innerHTML = `<span class="ph">완성</span> <b>${escapeHTML(EDIT ? EDIT.it.title : '')}</b> → ${escapeHTML(UPC_T[UPC.target].n)} 만드는 중`; }
+      else if (FL.on && FL.step === 7 && TAB === 'upcycle') { const nx = $('#fNext'); nx.disabled = false; nx.textContent = curColFor() ? '완료 · 컬렉션에 덮어쓰기' : '완료 · 컬렉션에 저장'; nx.onclick = () => saveCollection().then((ok) => { if (ok) openCollection(); flUI(); }); } } catch { /* fine */ }
     return r; }; }
 // 오른쪽 판의 칸마다 접기 (혜진 10-24): 칸 머리 오른쪽의 ▾를 누르면 접히고, 접은 상태는 이 브라우저에 기억해요
 const FOLDKEY = 'rewear.fold.v1';
@@ -25956,6 +25981,10 @@ function tlLerp(a, b, t) {
 { const _openGuide_REEL = openGuide; openGuide = function () {
   _openGuide_REEL.apply(this, arguments);
   try {
+    if (UPCG.on) { const ba = $('#guideBody .g-ba'), cmp = ba && ba.querySelector('.g-cmp'), sum = ba && ba.querySelector('.g-sum'); if (!cmp || !sum) return;   // 12-17: 소품은 치수가 서서히 바뀌는 장면이 없어서, 같은 틀에 '원래 옷 | 완성'을 나란히
+      const box = document.createElement('div'); box.className = 'g-reelbox'; box.innerHTML = `<div class="g-reel g-reel2"><div class="g-pane"><img alt="원래 옷"><span class="pl">원래 옷</span></div><div class="g-pane"><img alt="리폼 완성"><span class="pl">${escapeHTML(LAST_DPP.dpp.product.type || '완성')}</span></div></div>`;
+      const im = box.querySelectorAll('img'); im[0].src = LAST_DPP.before; im[1].src = LAST_DPP.thumb; const L0 = LAST_DPP; upcOnBg(L0.before).then((u) => { L0.before = u; im[0].src = u; if (window.__ppImgs) window.__ppImgs.before = u; });
+      cmp.replaceWith(box); sum.insertAdjacentHTML('afterbegin', `<div class="g-rside sim-side"><div class="sim-cap"><span class="ph ph-완성">완성</span><b>리폼 완성 모습</b><small>만드는 순서 총 ${SIMSTEP.list.length}단계</small></div></div>`); return; }
     const ba = $('#guideBody .g-ba'), cmp = ba && ba.querySelector('.g-cmp'), L = SIMSTEP.list, sum = ba && ba.querySelector('.g-sum'); if (!cmp || !sum || ba.querySelector('.g-reel') || !L.length) return;
     const made = (st) => asMade(clone(st)), mins = L.map((x) => +x.st.min || 0), cum = (b) => mins.slice(0, b + 1).reduce((a, m) => a + m, 0), total = cum(L.length - 1);
     const G = reelGroups(L), K = [{ name: '원래 옷', ph: '원래 옷', t: '스캔한 원래 옷', s: '여기서부터 시작해요', state: made(L[0].state), min: 0 }]
@@ -26150,7 +26179,7 @@ function ppBuild() {
     try { const st = dcState(); window.__ppPub.df = (st.defects || []).length; window.__ppPub.pc = dcIds().reduce((n, i2) => n + ((dcGet(i2).units || []).length), 0); } catch { /* 해체 기록 없음 */ }
     window.__ppImgs = { after: LAST_DPP.thumb || '', before: LAST_DPP.before || '' }; } catch { window.__ppPub = null; }   // 1216: 입어 보기 QR → 착용 사진을 붙인 여권 페이지(p.html)에 쓸 요약
   hero.innerHTML = `<div class="pp-ticket"><div class="pp-main"><div class="pp-top">
-    ${LAST_DPP.thumb ? `<figure class="pp-photo"><img src="${LAST_DPP.thumb}" alt="리폼한 옷을 입은 모습"></figure>` : '<span></span>'}
+    ${LAST_DPP.thumb ? `<figure class="pp-photo"><img src="${LAST_DPP.thumb}" alt="리폼 완성 모습"></figure>` : '<span></span>'}
     <div><p class="eyebrow">리폼 여권</p><h1>${escapeHTML(D.title)}</h1>
       <dl class="pp-facts"><div><dt>원래 옷</dt><dd>${escapeHTML(names)}</dd></div><div><dt>원단</dt><dd>${escapeHTML(fabs)}</dd></div></dl></div>
   </div>
@@ -26222,9 +26251,9 @@ function ppTidy() {
   const ba = sec('.g-ba'), sim = sec('.g-sim'), pat = [...b.children].find((s) => s.tagName === 'SECTION' && s.querySelector(':scope > .svgwrap'));
   if (ba && sim) ba.after(sim); if (sim && pat) sim.after(pat);
   [sim, pat, sec('.g-make')].forEach((s) => s && s.classList.add('pp-quiet'));   // 제목 아래 긴 설명은 숨겨요
-  if (pat) { const n = pat.querySelector(':scope > .note'); if (n) pat.appendChild(ppFold('패턴 보는 법', '빨간 선 · 붉은 면 · 주황 · 초록이 뜻하는 것', [n])); }
+  if (pat) { const n = pat.querySelector(':scope > .note'); if (n) pat.appendChild(ppFold('패턴 보는 법', UPCG.on ? '회색 판과 조각이 뜻하는 것' : '빨간 선 · 붉은 면 · 주황 · 초록이 뜻하는 것', [n])); }
   const cut = b.querySelector('#gCut'); if (cut && !cut.closest('.pp-fold')) { const h = cut.querySelector('h2,h3'), name = T(h) || '실제로 자른 천'; if (h) h.remove(); cut.appendChild(ppFold(name, '작업실에서 자른 조각과 천의 출처', [...cut.children])); }
-  const two = sec('.g-two'); if (two && two.children[1] && !two.children[1].querySelector('.pp-fold')) { const fit = two.children[1], h = fit.querySelector('h2,h3'), name = T(h) || '내 몸에 맞는지'; if (h) h.remove(); fit.appendChild(ppFold(name, '리폼 후 치수와 여유', [...fit.children])); }
+  const two = sec('.g-two'); if (two && two.children[1] && !two.children[1].querySelector('.pp-fold')) { const fit = two.children[1], h = fit.querySelector('h2,h3'), name = T(h) || '내 몸에 맞는지'; if (h) h.remove(); fit.appendChild(ppFold(name, UPCG.on ? '단추 · 실 · 도구' : '리폼 후 치수와 여유', [...fit.children])); }
   const feas = [...b.children].find((s) => s.tagName === 'SECTION' && /^실현 가능성/.test(T(s.querySelector(':scope > h2')))); if (feas) { const nb = feas.querySelectorAll('.fw.bad').length, nw = feas.querySelectorAll('.fw.warn').length; ppFoldSection(feas, nb + nw ? `${nb ? `불가 ${nb}` : ''}${nb && nw ? ' · ' : ''}${nw ? `주의 ${nw}` : ''}` : '문제 없음', nb > 0); 
     const fd = feas.querySelector('details.pp-fold'); if (fd) { fd.classList.add(nb ? 'pp-bad' : nw ? 'pp-warn' : 'pp-ok');
       b.querySelectorAll('[data-go="feas"]').forEach((a) => a.addEventListener('click', () => { fd.open = true; }));   // 1125: 요약의 '주의할 점 n개'를 누르면 접힌 검토 칸을 펼쳐서 보여줘요
@@ -26281,6 +26310,11 @@ try { const mo3 = new MutationObserver(() => { if (document.body.classList.conta
 { const _renderSwitch_1125 = renderSwitch; renderSwitch = function (...a) { const r = _renderSwitch_1125.apply(this, a);   // 1125: 상의·하의를 바꿔 고칠 때 아래 상태 줄('… 고치는 중')도 새 옷으로
     try { const m = $('#fMsg'); if (FL.on && FL.step === 6 && m) m.innerHTML = `<span class="ph">${FLOW_PHASE[FL.step]}</span> ${flHint()}`; } catch { /* flow not ready */ } return r; }; }
 { const _openGuide_TIDY2 = openGuide; openGuide = function () { const r = _openGuide_TIDY2.apply(this, arguments); try { ppTidy(); } catch (e) { console.warn('guide tidy', e); } return r; }; }
+// 12-17 (혜진): 소품(가방 등) 설계서도 상의 · 하의 설계서와 같은 형식으로 — 소품을 만드는 중이면 소품 내용을 넣고 같은 정리 단계를 그대로 타요
+{ const _openGuide_UPC = openGuide; openGuide = function () {
+  const B = $('#guideBody'); if (!(TAB === 'upcycle' && EDIT)) { if (B) delete B.dataset.upc; return _openGuide_UPC.apply(this, arguments); }
+  if (B) B.dataset.upc = '1'; UPCG.on = true; try { const r = _openGuide_UPC.apply(this, arguments); const e = $('#guideBody .g-chg .eyebrow'); if (e) e.textContent = '크기 · 재단'; document.querySelectorAll('#guideBody .g-chg li > b').forEach((x) => x.remove()); return r; } finally { UPCG.on = false; }
+}; }
 document.documentElement.classList.add('guide-on');   /* 컬렉션·옛 편집 화면에서 연 설계서도 흐름 안과 같은 모양으로 (혜진 10-25) */
 window.__nest = { flNestPlan, FL, flTpls, dcGet, dcIds, dcState, dcTear, flCalc, flRender, flGo, D, LIB };
 </script>
