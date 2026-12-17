@@ -27030,7 +27030,9 @@ html:not(.rwdev) #mmFile, html:not(.rwdev) label.mmb:has(#mmFile), html:not(.rwd
 #rwDevBadge a{color:#fff;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 9px;text-decoration:none}`; document.head.appendChild(m); }
 if (DEV) document.body.insertAdjacentHTML('beforeend', '<div id="rwDevBadge">개발자 모드 <a href="/stats" target="_blank" rel="noopener">이용 통계</a><a href="?dev=0">끄기</a></div>');
 const ON_SERVER = location.protocol.startsWith('http') && !/claude\.ai$|claudeusercontent/.test(location.hostname);   /* 내 컴퓨터 서버(localhost) 또는 팀 서버(workers.dev) */
-let SESSION = 15;   /* 한 번 연결 최대 초 (서버가 토큰에 박아 줘요) */
+let SESSION = 0;   /* 12-17 (혜진): 시간 제한 없음 = 0 · 서버가 초를 알려 주면 그 값 */
+const secTxt = () => (SESSION ? `한 번에 ${SESSION}초씩` : '시간 제한 없음');
+//   /* 한 번 연결 최대 초 (서버가 토큰에 박아 줘요) */
 
 /* ---------------- 스타일 ---------------- */
 const css = document.createElement('style');
@@ -27289,15 +27291,20 @@ vid.ondrop = async (e) => { e.preventDefault(); vid.classList.remove('dk-drop');
    fal 쪽은 영상은 WebRTC로 바로 오가고, fal 연결(WebSocket)은 신호와 옷·문장 바꾸기만 전해요. */
 const FAL_APP = 'decart/lucy2-vton/realtime';
 let PROVIDER = null, falLib = null;
+/* 12-17: 자동 · Decart · fal.ai 중에 바로 고르기 (가빈 12-14 '연결 고르기'를 입어 보기 화면으로) · 고른 값은 이 브라우저에 기억 */
+const PREF = { v: (() => { try { return localStorage.getItem('rw.tryon') || 'auto'; } catch { return 'auto'; } })(), u: null };
+async function usage() { try { const r = await fetch('/api/usage?pref=' + PREF.v), j = await r.json(); PREF.u = j && j.provider ? j : null; } catch { PREF.u = null; } return PREF.u; }
 async function provider() {
-  if (PROVIDER) return PROVIDER;
-  try { const j = await (await fetch('/api/usage')).json(); PROVIDER = j.provider || 'decart'; } catch { PROVIDER = 'decart'; }
-  return PROVIDER;
+  const u = await usage(); PROVIDER = PREF.v === 'auto' ? (u ? u.provider : 'decart') : PREF.v; prefUI(); return PROVIDER;
+}
+function prefUI() {
+  const b = $('#ftPv'); if (!b) return; b.querySelectorAll('button').forEach((x) => { const on = x.dataset.pv === PREF.v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  const u = PREF.u, num = (n) => Math.round(n).toLocaleString(); $('#ftPvS').textContent = [rt && PROVIDER ? `지금 ${PROVIDER === 'fal' ? 'fal.ai' : 'Decart'}로 연결됨` : '', u && u.decartCredits != null ? `Decart ${num(u.decartCredits)}크레딧` : '', u && u.falBalance != null ? `fal.ai $${num(u.falBalance)}` : ''].filter(Boolean).join(' · ') || (PREF.v === 'fal' && !u ? '스캔 서버에 fal.ai 연결 코드를 먼저 넣어 주세요' : '');
 }
 async function falToken() {
-  const r = await fetch('/api/fal-token', { method: 'POST' }); const j = await r.json(); if (j.error) throw new Error(j.error);
-  if (j.sessionSec) SESSION = j.sessionSec;
-  $('#dkLimit').textContent = `한 번에 ${SESSION}초씩` + (j.left != null ? ` · 오늘 남은 연결 ${j.left}번` : '');
+  const r = await fetch('/api/fal-token', { method: 'POST' }); const j = await r.json(); if (j.error) throw new Error(/not found/.test(j.error) ? '스캔 서버에 fal.ai 연결 코드가 없어요 · Decart로 바꾸거나 Colab에서 코드를 실행해 주세요' : j.error);
+  SESSION = j.sessionSec || 0;
+  $('#dkLimit').textContent = secTxt() + (j.left != null ? ` · 오늘 남은 연결 ${j.left}번` : '');
   return j.token;
 }
 /* 옷 사진(File) → 1024px 이하 jpg data URL (fal에 참고 이미지로 보내요) */
@@ -27372,8 +27379,8 @@ async function camPreview() {
 let rt = null, stream = null, t0 = 0, timer = null;
 const client = createDecartClient({ apiKeyProvider: async () => {
   const r = await fetch('/api/token', { method: 'POST' }); const j = await r.json(); if (j.error) throw new Error(j.error);
-  if (j.sessionSec) SESSION = j.sessionSec;
-  $('#dkLimit').textContent = `한 번에 ${SESSION}초씩` + (j.left != null ? ` · 오늘 남은 연결 ${j.left}번` : '');
+  SESSION = j.sessionSec || 0;
+  $('#dkLimit').textContent = secTxt() + (j.left != null ? ` · 오늘 남은 연결 ${j.left}번` : '');
   return j.apiKey; } });
 async function connectLive() {
   if (!ON_SERVER) { st('팀 링크나 실행.bat으로 연 편집기에서만 연결돼요', true); return; }
@@ -27384,19 +27391,23 @@ async function connectLive() {
     stream = await openCam({ frameRate: model.fps, width: model.width, height: model.height });
     $('#dkIn').srcObject = stream; st('AI 연결 중… (처음엔 몇 초 걸려요)');
     const onRemoteStream = (s) => { $('#dkOut').srcObject = s; vid.classList.add('dk-live'); };
-    rt = (await provider()) === 'fal'
-      ? await falConnect(stream, { onRemoteStream, init: async () => ({ prompt: withKeep($('#dkPrompt').value), image: cur.file }) })
-      : await client.realtime.connect(stream, { model, mirror: 'auto', onRemoteStream });
+    const dial = (pv) => (pv === 'fal' ? falConnect(stream, { onRemoteStream, init: async () => ({ prompt: withKeep($('#dkPrompt').value), image: cur.file }) }) : client.realtime.connect(stream, { model, mirror: 'auto', onRemoteStream }));
+    const mine = stream, pv = await provider();
+    try { rt = await dial(pv); }
+    catch (e) {   // 자동이면 다른 쪽으로 한 번 더
+      const ot = pv === 'fal' ? 'decart' : 'fal'; if (PREF.v !== 'auto' || stream !== mine || !PREF.u || (ot === 'fal' && PREF.u.hasFal === false)) throw e;
+      console.warn(pv + ' 연결 실패 → ' + ot, e); st(`AI 연결 중… (${ot === 'fal' ? 'fal.ai' : 'Decart'}로 바꿔서 다시)`); PROVIDER = ot; rt = await dial(ot); }
+    if (stream !== mine) { try { rt?.disconnect(); } catch {} rt = null; return; }   // 연결하는 사이에 그만뒀으면 바로 끊어요
     await apply(); t0 = performance.now(); $('#dkStop').disabled = $('#dkApply').disabled = false;
-    timer = setInterval(() => { const s = (performance.now() - t0) / 1000, mx = SESSION; $('#dkCost').textContent = `연결 ${s.toFixed(0)}/${mx}초 · ` + (PROVIDER === 'fal' ? `약 $${(s * 0.02).toFixed(2)}` : `약 ${(s * 2).toFixed(0)}크레딧`); if (s >= mx) { stopLive(); st(`${mx}초가 지나서 끊었어요 · 카메라 켜고 연결을 다시 누르면 ${mx}초 더 볼 수 있어요`); } }, 1000);
-    st('연결됐어요 · 편집기에서 고치거나 다른 옷을 누르면 바로 바뀌어요');
+    timer = setInterval(() => { const s = (performance.now() - t0) / 1000, mx = SESSION; $('#dkCost').textContent = `연결 ${s.toFixed(0)}${mx ? '/' + mx : ''}초 · ` + (PROVIDER === 'fal' ? `약 $${(s * 0.02).toFixed(2)}` : `약 ${(s * 2).toFixed(0)}크레딧`); if (mx && s >= mx) { stopLive(); st(`${mx}초가 지나서 끊었어요 · 카메라 켜고 연결을 다시 누르면 ${mx}초 더 볼 수 있어요`); } }, 1000);
+    st('연결됐어요 · 편집기에서 고치거나 다른 옷을 누르면 바로 바뀌어요'); prefUI();
   } catch (e) { console.error(e); st('오류: ' + (e.message || e), true); stopLive(); }
 }
 $('#dkGo').onclick = connectLive;
 function stopLive() {
   camStop(); vid.classList.remove('dk-live'); try { rt?.disconnect(); } catch {} rt = null; stream?.getTracks().forEach((t) => t.stop()); stream = null; clearInterval(timer);
   $('#dkOut').srcObject = null; $('#dkIn').srcObject = null; $('#dkGo').disabled = false; $('#dkStop').disabled = $('#dkApply').disabled = true;
-  if (t0) { const s = (performance.now() - t0) / 1000; $('#dkCost').textContent = '끊김 · 마지막 연결 약 ' + (PROVIDER === 'fal' ? `$${(s * 0.02).toFixed(2)}` : `${(s * 2).toFixed(0)}크레딧`); } t0 = 0;
+  if (t0) { const s = (performance.now() - t0) / 1000; $('#dkCost').textContent = '끊김 · 마지막 연결 약 ' + (PROVIDER === 'fal' ? `$${(s * 0.02).toFixed(2)}` : `${(s * 2).toFixed(0)}크레딧`); } t0 = 0; prefUI();
 }
 $('#dkStop').onclick = () => { stopLive(); st('끊었어요'); };
 window.addEventListener('beforeunload', stopLive);
@@ -27544,6 +27555,7 @@ fcss.textContent = `
 #rwFit .ft-vid video.ft-gcam{z-index:3}
 #rwFit .ft-cam{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;padding:14px;border-radius:14px;background:#f4f1ea;border:1.5px solid rgba(31,47,82,.16);color:#1f2f52} #rwFit .ft-cam[hidden], #rwFit #ftCamSw[hidden]{display:none}
 #rwFit .ft-cam label{font-weight:700;font-size:15px} #rwFit .ft-cam select{font:inherit;font-size:15px;min-height:44px;min-width:0;width:100%;padding:8px 10px;border-radius:10px;border:1px solid rgba(31,47,82,.25);background:#fff;color:#1f2f52} #rwFit .ft-cam small{grid-column:1/-1;font-size:12.5px;line-height:1.5;color:#5b6782}
+#rwFit .ft-pv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;font-size:13px;color:#1f2f52} #rwFit .ft-pv .sg{display:grid;grid-template-columns:repeat(3,1fr);border:1.5px solid rgba(31,47,82,.18);border-radius:12px;overflow:hidden;background:#fff} #rwFit .ft-pv button{min-height:40px;border:0;background:none;color:#1f2f52;font:700 13.5px var(--sans,inherit);cursor:pointer} #rwFit .ft-pv button+button{border-left:1.5px solid rgba(31,47,82,.12)} #rwFit .ft-pv button.on{background:#1f2f52;color:#fbf9f4} #rwFit .ft-pv small{grid-column:1/-1;font-size:12px;color:#5b6782} #rwFit .ft-pv small:empty{display:none} #rwFit #ftSec{color:#fff !important} #rwFit #ftRec{left:auto !important;right:16px !important}
 @media (max-width:900px){#rwFit .ft-main{grid-template-columns:1fr;overflow:auto}#rwFit .ft-vid{height:60vh}}`;
 document.head.appendChild(fcss);
 document.body.insertAdjacentHTML('beforeend', `
@@ -27561,7 +27573,8 @@ document.body.insertAdjacentHTML('beforeend', `
       <button class="ft-go" id="ftGo" type="button">카메라 켜고 입어 보기</button>
       <button class="tlink" id="ftCamSw" type="button" hidden>카메라 바꾸기</button>
       <p id="ftSt"></p>
-      <p class="ft-note">AI가 만든 영상이라 실제 핏과 조금 다를 수 있어요<span class="rw-dev"> · 한 번 15초 · 약 30크레딧</span></p>
+      <p class="ft-note">AI가 만든 영상이라 실제 핏과 조금 다를 수 있어요<span class="rw-dev"> · 1초에 약 2크레딧 (fal.ai $0.02)</span></p>
+      <div class="ft-pv" id="ftPv" role="group" aria-label="AI 연결 고르기"><b>AI 연결</b><span class="sg"><button type="button" data-pv="auto">자동</button><button type="button" data-pv="decart">Decart</button><button type="button" data-pv="fal">fal.ai</button></span><small id="ftPvS"></small></div>
     </div>
   </div>
 </div>
@@ -27581,7 +27594,7 @@ async function openFit() {
   F.orig = o ? { file: o.file, label: '리폼 전 · ' + o.title, thumb: o.thumb, prompt: base0 } : null;
   $('#ftNewImg').src = thumb; $('#ftOrigImg').src = o ? o.thumb : thumb;
   F.el.querySelector('[data-v=orig]').disabled = !o; $('#ftAuto').disabled = !o; $('#ftAuto').checked = !!o;
-  ftPick('new'); edSig = sigOf();
+  ftPick('new'); edSig = sigOf(); usage().then(prefUI);
   window.__ftAfterOpen?.();
   $('#ftSt').textContent = o ? '버튼을 누르면 리폼 전 옷부터 입혀지고, 중간에 리폼 후 옷으로 바뀌어요' : '버튼을 누르면 리폼한 옷이 입혀져요';
 }
@@ -27590,6 +27603,10 @@ $('#ftDev').onchange = async (e) => { CAMS.id = e.target.value; try { localStora
   try { await camPreview(); } catch (x) { $('#ftSt').textContent = '이 카메라를 열지 못했어요. 다른 프로그램에서 쓰고 있는지 확인해 주세요 (' + (x.name || x.message) + ')'; } };
 navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (CAMS.pre && !rt) camPreview().catch(() => {}); });   // Camo를 켜거나 끄면 목록을 다시
 let ftOpening = false;
+setTimeout(() => $('#ftGest')?.before($('#ftPv')));
+$('#ftPv').querySelectorAll('button').forEach((b) => (b.onclick = async () => {
+  if (PREF.v === b.dataset.pv) return; PREF.v = b.dataset.pv; try { localStorage.setItem('rw.tryon', PREF.v); } catch { /* 저장 못 함 */ } prefUI();
+  if (rt) { stopLive(); st(`${b.textContent}(으)로 다시 연결하는 중…`); await connectLive(); } else { await usage(); prefUI(); } }));   // 입어 보는 중에 바꾸면 바로 그쪽으로 다시 연결
 $('#ftCamSw').onclick = () => { CAMS.ok = false; $('#ftGo').click(); };
 $('#ftGo').onclick = async () => {
   if (rt || ftOpening) return;
@@ -27607,7 +27624,7 @@ $('#ftGo').onclick = async () => {
 $('#ftX').onclick = () => { stopLive(); F.el.hidden = true; };
 /* 12-17: 입어 보는 동안 소리(시작 · 끝나기 5초 전부터 째깍 · 끝)와 녹화 — 영상은 이 화면에만 두고 '영상 저장'을 눌러야 파일로 남아요 · 다음 사람이 시작하면 지워요 */
 const LV = { on: false, sec: 99, rec: null, cv: null, blob: null, ext: 'webm', clip: null };
-window.__ftClip = () => LV.clip; window.__look = () => { const r = renderWorn(); return r && { p: F.now ? F.now.prompt : '', look: r.look, img: r.canvas.toDataURL('image/jpeg', 0.9) }; };   // 여권에 붙일 작은 영상 (약 2MB · 소리 없음 · iPhone도 되는 mp4일 때만)
+window.__ftLimit = () => SESSION > 0; window.__ftClip = () => LV.clip; window.__look = () => { const r = renderWorn(); return r && { p: F.now ? F.now.prompt : '', look: r.look, img: r.canvas.toDataURL('image/jpeg', 0.9) }; };   // 여권에 붙일 작은 영상 (약 2MB · 소리 없음 · iPhone도 되는 mp4일 때만)
 $('#ftVid').insertAdjacentHTML('beforeend', '<span id="ftRec" hidden><i></i>녹화 중</span><button id="ftRecSave" type="button" hidden>녹화 영상 저장</button>');
 document.head.insertAdjacentHTML('beforeend', '<style>#ftRec,#ftRecSave{position:absolute;left:16px;bottom:16px;z-index:6;border-radius:999px;font-family:inherit;font-size:15px;line-height:1;font-weight:700}#ftRec{left:auto;right:16px;display:flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(13,17,32,.72);color:#fff}#ftRec i{width:11px;height:11px;border-radius:50%;background:#ff4d4d;animation:ftRecB 1s infinite}#ftRecSave{border:0;padding:13px 20px;background:#fbf9f4;color:#1f2f52;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35)}#ftRecSave:hover{background:#e7b765}#ftRec[hidden],#ftRecSave[hidden]{display:none}@keyframes ftRecB{50%{opacity:.25}}</style>');
 const lvBeep = (k) => { try { window.__beep?.[k](); } catch { /* 소리를 못 내는 기기 */ } };
@@ -27633,8 +27650,9 @@ $('#ftRecSave').onclick = () => { if (!LV.blob) return; const a = document.creat
 setInterval(() => {   /* 소리 · 녹화: 화면에 AI 영상이 나오기 시작할 때부터 끝날 때까지 */
   const live = !!rt && t0 > 0 && !!$('#dkOut').srcObject && $('#ftOut').videoWidth > 0 && !F.el.hidden;
   if (live && !LV.on) { LV.on = true; LV.sec = 99; lvBeep('go'); lvStart(); }
-  else if (!live && LV.on) { LV.on = false; lvStop(); lvBeep('end'); }
-  if (live) { const s = Math.ceil(SESSION - (performance.now() - t0) / 1000); if (s !== LV.sec) { LV.sec = s; if (s > 0 && s <= 5) lvBeep(s <= 3 ? 'tick' : 'warn'); } }
+  else if (!live && LV.on) { LV.on = false; lvStop(); if (LV.blob && !F.el.hidden) $('#ftRecSave').hidden = false; lvBeep('end'); }
+  if (live) { const el = (performance.now() - t0) / 1000; if (el > 14.5 && LV.rec2 && LV.rec2.state === 'recording') LV.rec2.stop(); if (el > 180 && LV.rec && LV.rec.state === 'recording') LV.rec.stop(); }   // 12-17: 시간 제한이 없어서 여권용은 처음 14초, 녹화는 3분까지만
+  if (live && SESSION) { const s = Math.ceil(SESSION - (performance.now() - t0) / 1000); if (s !== LV.sec) { LV.sec = s; if (s > 0 && s <= 5) lvBeep(s <= 3 ? 'tick' : 'warn'); } }
 }, 100);
 setInterval(() => {   /* 큰 화면: 영상 · 남은 시간 · 자동 전후 바꾸기 */
   if (F.el.hidden) return;
@@ -27643,11 +27661,11 @@ setInterval(() => {   /* 큰 화면: 영상 · 남은 시간 · 자동 전후 �
   if ($('#ftIn').srcObject !== inn) $('#ftIn').srcObject = inn;
   $('#ftVid').classList.toggle('live', !!out);
   const on = !!rt && t0 > 0, el = on ? (performance.now() - t0) / 1000 : 0, left = Math.max(0, SESSION - el);
-  $('#ftRing').hidden = !on; $('#ftSec').textContent = String(Math.ceil(left)); $('#ftArc').setAttribute('stroke-dashoffset', String(175.9 * (1 - left / SESSION)));
+  $('#ftRing').hidden = !on; $('#ftSec').textContent = String(SESSION ? Math.ceil(left) : Math.floor(el)); $('#ftArc').setAttribute('stroke-dashoffset', SESSION ? String(175.9 * (1 - left / SESSION)) : '0');
   $('#ftBadge').textContent = on ? (F.view === 'orig' ? '리폼 전' : '리폼 후') : ''; $('#ftBadge').classList.toggle('new', F.view === 'new');
-  if (on && $('#ftAuto').checked && F.view === 'orig' && !F.switched && el >= SESSION * 0.45) { F.switched = true; ftWear('new'); }
+  if (on && $('#ftAuto').checked && F.view === 'orig' && !F.switched && el >= (SESSION || 15) * 0.45) { F.switched = true; ftWear('new'); }
   if (on) F.was = true;
-  $('#ftGo').disabled = !!rt || $('#dkGo').disabled; $('#ftGo').textContent = CAMS.pre ? '이 카메라로 입어 보기' : F.was && !rt ? `다시 입어 보기 (${SESSION}초)` : '카메라 켜고 입어 보기';
+  $('#ftGo').disabled = !!rt || $('#dkGo').disabled; $('#ftGo').textContent = CAMS.pre ? '이 카메라로 입어 보기' : F.was && !rt ? '다시 입어 보기' : '카메라 켜고 입어 보기';
   $('#ftCamSw').hidden = !(CAMS.ok && !rt && !CAMS.pre && CAMS.list.length > 1 && !$('#ftGo').disabled && $('#ftGo').style.display !== 'none');
   const t = $('#dkSt').textContent; if (rt || /오류|끊었|지나서|오늘|연결 중|카메라 여는/.test(t)) $('#ftSt').textContent = t.replace(/카메라 켜고 연결을 다시 누르면/, '다시 입어 보기를 누르면');
 }, 200);
@@ -28117,7 +28135,7 @@ html.rwdev #rwFit .ft-row { display: grid !important; }
       const live = !!D.connected && $('#ftVid').classList.contains('live');
       if (T.st === 'ready' && live) set('live');
       if (T.st === 'live') { const sec = +($('#ftSec') && $('#ftSec').textContent) || 99;
-        if (live && sec <= 1) snap(true);
+        if (live && sec <= 1 && window.__ftLimit?.()) snap(true);   /* 12-17: 시간 제한이 있을 때만 */
         else if (!D.connected) set('ready'); }
     }, 250);
     /* 손바닥(3초 뒤 사진)도 같은 '찍기'로 */
