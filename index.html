@@ -19467,10 +19467,11 @@ async function wlAvOpen(id) {
   avOpen(st.mine, a, st.uid);
 }
 // 12-17: 샘플 아바타 = 영상 스캔 두 벌 (여자 samples/woman.json · 남자 samples/man.json). 예전 샘플 몸은 더 이상 고르지 않아요
-const WL_SAMPLES = { woman: { id: 'av-mxqyh5us', name: '샘플 아바타 (여자)' }, man: { id: 'av-mxr88znp', name: '샘플 아바타 (남자)' } };
+const WL_SAMPLES = { woman: { id: 'sample-woman', name: '샘플 아바타 (여자)' }, man: { id: 'sample-man', name: '샘플 아바타 (남자)' } };   // 12-18: 혜디니·지환띠와 따로 저장
 async function wlSample(key) {
   const S0 = WL_SAMPLES[key]; if (wlSample.busy) return; try { sessionStorage.removeItem('rewear.wl.avk'); } catch { /* storage unavailable */ }
-  if (AV_NOW && AV_NOW.id === S0.id && AV_NOW.owner === 'sample') { wlAvHold(false); wlAvSet(true); wlArea(); wlSteps(); return; }
+  for (const k of ['rewear.autosave.v1.', 'rewear.wardrobe.v1.']) try { localStorage.removeItem(k + S0.id); } catch { /* storage unavailable */ }   // 12-18: 샘플을 고를 때마다 리폼을 처음부터
+  if (AV_NOW && AV_NOW.id === S0.id) AS_ON = false;   // 지금 연 샘플을 다시 골라도 하던 리폼을 저장하지 않고 새로 열어요
   wlSample.busy = true; toast(`${S0.name}를 불러오는 중…`);
   try {
     const q = await fetch(`samples/${key}.json`); if (!q.ok) throw new Error(key + ' ' + q.status); const j = await q.json();
